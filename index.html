@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>My post folders</title>
+<meta name="description" content="Private bookmark folders for posts from X. Everything is stored on this device.">
+<meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Folders">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#f5f5f7,#000);--card:light-dark(#fff,#1c1c1e);--ink:light-dark(#1d1d1f,#f5f5f7);--mute:light-dark(#6e6e73,#98989d);
+  --hair:light-dark(rgba(0,0,0,.1),rgba(255,255,255,.12));--fill:light-dark(rgba(118,118,128,.12),rgba(118,118,128,.24));--fillH:light-dark(rgba(118,118,128,.2),rgba(118,118,128,.34));--hov:light-dark(rgba(0,0,0,.04),rgba(255,255,255,.06));
+  --glass:light-dark(rgba(245,245,247,.72),rgba(0,0,0,.6));--pop:light-dark(rgba(255,255,255,.75),rgba(44,44,46,.72));--blue:#1d9bf0;--blueH:#1a8cd8;--shadow:light-dark(rgba(0,0,0,.12),rgba(0,0,0,.6))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+.band{padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+input,select,button,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 18px;border-radius:9999px;border:0;background:var(--blue);color:#fff;font-weight:600;cursor:pointer;transition:background-color .2s,transform .12s}
+button:hover{background:var(--blueH)}
+button:active{transform:scale(.97)}
+.ghost{background:var(--fill);color:var(--ink);font-weight:500}
+.ghost:hover{background:var(--fillH)}
+:focus-visible{outline:3px solid rgba(29,155,240,.5);outline-offset:2px}
+header{padding-top:max(18px,env(safe-area-inset-top,0px));padding-bottom:14px}
+.hin{max-width:1240px;margin:0 auto}
+.hrow{display:flex;justify-content:space-between;align-items:baseline;gap:4px 16px;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(28px,7vw,34px);font-weight:700;letter-spacing:-.025em;line-height:1.1}
+#sync{font-size:13px;color:var(--mute)}
+#sync::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--mute);margin-right:6px;vertical-align:1px}
+#sync.ok::before{background:#34c759}
+#addf{margin-top:14px;display:grid;gap:12px;max-width:760px;background:var(--card);border-radius:18px;padding:14px;box-shadow:0 .5px 0 var(--hair)}
+.urow{display:flex;gap:8px}#paste{flex:none}
+#url{flex:1;width:100%;height:44px;border-radius:12px;border:0;background:var(--fill);color:var(--ink);padding:0 14px;outline:none;transition:box-shadow .15s}
+#url:focus,#search:focus{box-shadow:0 0 0 3px rgba(29,155,240,.35)}
+#url::placeholder,#search::placeholder{color:var(--mute)}
+.lab{font-size:13px;font-weight:600;color:var(--mute);margin:0 0 -4px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:36px;padding:0 14px;border-radius:9999px;background:var(--fill);color:var(--ink);font-weight:500;font-size:15px}
+.chip:hover{background:var(--fillH)}
+.chip[aria-pressed=true]{background:var(--blue);color:#fff}
+.chip.add{background:transparent;color:var(--blue);box-shadow:inset 0 0 0 1px rgba(29,155,240,.45)}
+.hs{margin:0 0 14px;padding:12px 14px;border-radius:14px;background:rgba(29,155,240,.12);color:var(--ink);font-size:14px;line-height:1.45}.hs b{display:block;margin-bottom:2px}
+.arow{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#save{min-width:110px}
+#amsg{font-size:14px;color:var(--mute)}
+.nav{position:sticky;top:0;z-index:4;background:var(--glass);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);border-bottom:.5px solid var(--hair)}
+#folders{max-width:1240px;margin:0 auto;display:flex;gap:6px;overflow-x:auto;padding-block:10px;scrollbar-width:none}
+.f{flex:none;display:flex;gap:6px;align-items:center;min-height:34px;padding:0 14px;border-radius:9999px;background:var(--fill);color:var(--ink);font-weight:500;font-size:15px;white-space:nowrap}
+.f:hover{background:var(--fillH)}
+.f span{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.f[aria-current=true]{background:var(--blue);color:#fff}
+.f[aria-current=true] span{color:rgba(255,255,255,.85)}
+#newf{flex:none;min-height:34px;background:transparent;color:var(--blue);box-shadow:inset 0 0 0 1px rgba(29,155,240,.45);font-size:15px}
+main{max-width:1240px;margin:0 auto;padding-block:18px 40px}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px;padding:0 2px}
+h2{margin:0;font-size:clamp(24px,6vw,30px);font-weight:700;letter-spacing:-.025em;line-height:1.1;overflow-wrap:anywhere}
+#count{margin:3px 0 0;color:var(--mute);font-size:13px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;width:100%}
+#search{flex:1 1 200px;height:40px;border-radius:12px;border:0;background:var(--fill);padding:0 14px;outline:none;transition:box-shadow .15s}
+#sort{height:40px;border-radius:12px;border:0;background:var(--fill);padding:0 10px}
+#msg{min-height:1.4em;margin:8px 2px;color:var(--mute);font-size:13px}
+#list{display:grid;background:var(--card);border-radius:18px;box-shadow:0 .5px 0 var(--hair)}
+.post{position:relative;display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;padding:14px}
+.post+.post::before{content:"";position:absolute;top:0;left:66px;right:0;border-top:.5px solid var(--hair)}
+.av{width:40px;height:40px;border-radius:50%;background:var(--fill);color:var(--ink);display:grid;place-items:center;font-weight:600;font-size:17px;position:relative}
+.av i{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff;font:600 10px/1 -apple-system,system-ui,sans-serif;font-style:normal;padding:3px 4px;border-radius:5px}
+.who{display:flex;flex-wrap:wrap;gap:0 6px;align-items:baseline}
+.who b{font-weight:600}
+.who span{color:var(--mute);font-size:14px}
+.txt{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.txt.none{color:var(--mute)}
+.txt.open{display:block;-webkit-line-clamp:unset;overflow:visible}
+.more{min-height:32px;padding:0;background:none;color:var(--blue);font-weight:500;font-size:15px}
+.more:hover{background:none;text-decoration:underline}
+.part{margin:4px 0 0;color:var(--mute);font-size:13px}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}
+.acts a{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:9999px;background:var(--blue);color:#fff;font-weight:600;text-decoration:none;font-size:15px}
+.acts a:hover{background:var(--blueH)}
+.acts button{min-height:36px;padding:0 14px;font-size:15px}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.tags span{font-size:12px;font-weight:500;padding:3px 9px;border-radius:9999px;background:rgba(29,155,240,.12);color:var(--blue)}
+.pickm{grid-column:1/-1;margin-top:6px;border-radius:14px;padding:6px;background:var(--pop);-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);border:.5px solid var(--hair);box-shadow:0 14px 40px var(--shadow);animation:pop .18s cubic-bezier(.2,.8,.2,1)}
+.pickm label{display:flex;gap:12px;align-items:center;min-height:44px;padding:0 10px;border-radius:10px;cursor:pointer;font-weight:500}
+.pickm label:hover{background:var(--hov)}
+.pickm input{width:20px;height:20px;accent-color:var(--blue)}
+@keyframes pop{from{opacity:0;transform:translateY(-4px) scale(.97)}}
+.empty{padding:36px 20px;text-align:center;color:var(--mute)}
+.empty b{display:block;color:var(--ink);font-size:20px;font-weight:600;margin-bottom:6px}
+#more{display:block;margin:16px auto 0}
+#more[hidden]{display:none}
+footer{padding-block:4px max(28px,env(safe-area-inset-bottom,0px))}
+.fin{max-width:1240px;margin:0 auto;display:grid;gap:10px;padding:16px;background:var(--card);border-radius:18px;box-shadow:0 .5px 0 var(--hair)}
+footer h3{margin:0;font-size:17px;font-weight:600}
+footer p{margin:0;color:var(--mute);font-size:15px;max-width:68ch}
+.brow{display:flex;flex-wrap:wrap;gap:8px}
+.file{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:9999px;background:var(--fill);cursor:pointer;font-weight:500}
+.file:hover{background:var(--fillH)}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.file:focus-within{outline:3px solid rgba(29,155,240,.5)}
+#bmsg{font-size:14px;color:var(--ink)}
+dialog{border:0;border-radius:18px;padding:22px;width:min(92vw,400px);background:var(--pop);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);color:var(--ink);box-shadow:0 24px 70px var(--shadow)}
+dialog[open]{animation:pop .2s cubic-bezier(.2,.8,.2,1)}
+dialog::backdrop{background:rgba(0,0,0,.25);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+dialog h3{margin:0 0 14px;font-size:18px;font-weight:600}
+#fname{width:100%;height:44px;border-radius:12px;border:0;background:var(--fill);padding:0 12px;outline:none}
+#fname:focus{box-shadow:0 0 0 3px rgba(29,155,240,.35)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.sp{flex:1}
+.danger{color:#ff3b30;background:rgba(255,59,48,.12)}
+.danger:hover{background:rgba(255,59,48,.2)}
+#toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;align-items:center;gap:12px;background:var(--pop);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);color:var(--ink);padding:6px 6px 6px 16px;border-radius:9999px;border:.5px solid var(--hair);box-shadow:0 12px 40px var(--shadow);z-index:9;width:max-content;max-width:calc(100vw - 32px)}
+#toast[hidden]{display:none}
+#toast button{min-height:34px;font-size:15px}
+@media(min-width:860px){.tools{width:auto}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="hin">
+    <div class="hrow"><h1>My post folders</h1><span id="sync">Saved on this device</span></div>
+    <p id="hs" class="hs" hidden><b>Add this to your Home Screen first.</b> Tap Share, then Add to Home Screen, and open it from the new icon. On iPhone, folders saved here in Safari stay separate from the Home Screen app, and Safari can clear them if you don't visit for a while.</p>
+    <form id="addf" autocomplete="off">
+      <div class="urow"><input id="url" type="text" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="Paste a post link from X" aria-label="Post link"><button type="button" id="paste" class="ghost">Paste</button></div>
+      <p class="lab">Save to</p>
+      <div class="chips" id="achips"></div>
+      <div class="arow"><button type="submit" id="save">Save</button><span id="amsg" role="status"></span></div>
+    </form>
+  </div>
+</header>
+<div class="nav band"><nav id="folders" aria-label="Folders"></nav></div>
+<main class="band">
+  <div class="top">
+    <div><h2 id="cur">All saved</h2><p id="count"></p></div>
+    <div class="tools">
+      <input id="search" type="search" placeholder="Search saved posts" aria-label="Search saved posts">
+      <select id="sort" aria-label="Sort">
+        <option value="saved">Newest saved</option>
+        <option value="old">Oldest saved</option>
+        <option value="time">Newest posts</option>
+      </select>
+      <button type="button" id="editf" class="ghost" hidden>Rename or delete</button>
+    </div>
+  </div>
+  <p id="msg" role="status"></p>
+  <div id="list"><div class="empty"><b>Loading your folders</b>One moment.</div></div>
+  <button type="button" id="more" class="ghost" hidden>Show more</button>
+</main>
+<footer class="band">
+  <div class="fin">
+    <h3>Match your PC</h3>
+    <p>Your folders are stored only on this device. Nothing is sent anywhere, and no one else who opens this page can see them.</p>
+    <p>To bring over your PC folders, choose Save backup file on the extension's folders page and load that file here. To send what you saved here to the PC, save a backup file here and load it in the extension. Loading a backup only adds posts and folders; it never deletes any. Save a backup now and then, in case this device is reset.</p>
+    <div class="brow">
+      <label class="file">Load backup file<input id="import" type="file" accept=".json,application/json"></label>
+      <button type="button" id="export" class="ghost">Save backup file</button>
+    </div>
+    <span id="bmsg" role="status"></span>
+  </div>
+</footer>
+
+<dialog id="dlg">
+  <form id="dform">
+    <h3 id="dtitle">New folder</h3>
+    <input id="fname" maxlength="40" autocomplete="off" aria-label="Folder name" placeholder="Folder name">
+    <div class="row">
+      <button type="button" id="ddel" class="ghost danger">Delete folder</button>
+      <span class="sp"></span>
+      <button type="button" id="dcancel" class="ghost">Cancel</button>
+      <button type="submit">Save</button>
+    </div>
+  </form>
+</dialog>
+<div id="toast" hidden><span id="toastt"></span><button type="button" id="undo">Undo</button></div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const PAGE = 50;
+const RX = /https?:\/\/(?:www\.|mobile\.)?(?:x|twitter|fxtwitter|vxtwitter|fixupx|fixvx)\.com\/(?:i\/web|([A-Za-z0-9_]{1,15}))\/status(?:es)?\/(\d+)/g;
+
+let folders = [], posts = {};            // posts: {id: {..., folders:[ids]}}
+let gotF = false, gotP = false, slow = false;
+let cur = 'all', q = '', sort = 'saved', shown = PAGE, pickOpen = null, undo = null;
+let addSel = new Set();
+let store = null;
+
+// ---------- storage: only on this device (IndexedDB; localStorage if that is unavailable) ----------
+const bc = 'BroadcastChannel' in self ? new BroadcastChannel('post-folders') : null;
+function openDB() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('post-folders', 1);
+    r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('folders', { keyPath: 'id' }); d.createObjectStore('posts', { keyPath: 'id' }); };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+    r.onblocked = () => rej(new Error('blocked'));
+  });
+}
+function tx(db, name, mode, fn) {
+  return new Promise((res, rej) => {
+    const t = db.transaction(name, mode), req = fn(t.objectStore(name));
+    t.oncomplete = () => res(req && req.result);
+    t.onerror = () => rej(t.error);
+    t.onabort = () => rej(t.error);
+  });
+}
+async function useIDB() {
+  let db = null;
+  const conn = async () => {
+    if (!db) {
+      db = await openDB();
+      db.onclose = () => { db = null; };
+      db.onversionchange = () => { try { db.close(); } catch {} db = null; };
+    }
+    return db;
+  };
+  // iPhone can drop the connection while the app sleeps in the background: reopen once and retry.
+  const run = async f => { try { return await f(await conn()); } catch { db = null; return f(await conn()); } };
+  const ping = () => { try { bc && bc.postMessage('changed'); } catch {} };
+  const one = (name, mode, fn) => run(d => tx(d, name, mode, fn));
+  const bulk = (fs, ps) => run(d => new Promise((res, rej) => {
+    const t = d.transaction(['folders', 'posts'], 'readwrite');
+    const sf = t.objectStore('folders'), sp = t.objectStore('posts');
+    for (const f of fs) sf.put(f);
+    for (const p of ps) sp.put(p);
+    t.oncomplete = () => res();
+    t.onerror = () => rej(t.error);
+    t.onabort = () => rej(t.error);
+  }));
+  const load = async () => {
+    const [fs, ps] = await Promise.all([one('folders', 'readonly', s => s.getAll()), one('posts', 'readonly', s => s.getAll())]);
+    folders = fs || [];
+    posts = {};
+    for (const p of ps || []) posts[p.id] = p;
+    gotF = gotP = true;
+    render();
+  };
+  store = {
+    setF: f => one('folders', 'readwrite', s => s.put(f)).then(ping),
+    delF: id => one('folders', 'readwrite', s => s.delete(id)).then(ping),
+    setP: p => one('posts', 'readwrite', s => s.put(p)).then(ping),
+    delP: id => one('posts', 'readwrite', s => s.delete(id)).then(ping),
+    bulk: (fs, ps) => bulk(fs, ps).then(ping),
+    reload: load
+  };
+  if (bc) bc.onmessage = () => load().catch(() => {});   // another open tab changed something
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) load().catch(() => {}); });
+  await load();
+}
+
+function useLocal() {
+  const K = 'post-folders-v1';
+  let d = { f: {}, p: {} };
+  const fresh = () => { try { d = JSON.parse(localStorage.getItem(K)) || { f: {}, p: {} }; } catch {} };
+  const save = () => localStorage.setItem(K, JSON.stringify(d));   // throws when full, so the change is undone
+  const pub = () => { folders = Object.values(d.f); posts = { ...d.p }; gotF = gotP = true; render(); };
+  const change = fn => { fresh(); fn(); save(); pub(); };
+  store = {
+    setF: async f => change(() => { d.f[f.id] = f; }),
+    delF: async id => change(() => { delete d.f[id]; }),
+    setP: async p => change(() => { d.p[p.id] = p; }),
+    delP: async id => change(() => { delete d.p[id]; }),
+    bulk: async (fs, ps) => change(() => { for (const f of fs) d.f[f.id] = f; for (const p of ps) d.p[p.id] = p; }),
+    reload: async () => { fresh(); pub(); }
+  };
+  addEventListener('storage', e => { if (e.key === K) { fresh(); pub(); } });
+  fresh();
+  pub();
+}
+
+function setSync(t, ok) { const s = $('#sync'); s.textContent = t; s.classList.toggle('ok', ok); }
+
+// Paste button (iPhone asks once to allow pasting)
+$('#paste').addEventListener('click', async () => {
+  try {
+    const t = await navigator.clipboard.readText();
+    if (t) { $('#url').value = t.trim(); $('#amsg').textContent = ''; }
+  } catch { $('#amsg').textContent = 'Tap and hold in the box, then choose Paste.'; }
+});
+
+// Changes show at once; if saving fails, the screen goes back to what is really stored.
+async function failed() {
+  say("Couldn't save that change, so it was undone. Try again.");
+  try { await store.reload(); } catch {}
+  return false;
+}
+async function putF(f) { const i = folders.findIndex(x => x.id === f.id); i < 0 ? folders.push(f) : folders[i] = f; render(); try { await store.setF(f); return true; } catch { return failed(); } }
+async function rmF(id) { folders = folders.filter(f => f.id !== id); render(); try { await store.delF(id); return true; } catch { return failed(); } }
+async function putP(p) {
+  if (!p.folders.length) return rmP(p.id);
+  posts[p.id] = p; render();
+  try { await store.setP(p); return true; } catch { return failed(); }
+}
+async function rmP(id) { delete posts[id]; render(); try { await store.delP(id); return true; } catch { return failed(); } }
+
+// ---------- view ----------
+const ready = () => gotF && gotP;
+const fname = id => (folders.find(f => f.id === id) || {}).name || '';
+const sorted = () => [...folders].sort((a, b) => String(a.name).localeCompare(String(b.name)));
+const valid = p => (p.folders || []).filter(f => folders.some(x => x.id === f));
+const newId = () => 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+function fmt(t) {
+  if (!t) return '';
+  const d = new Date(t), n = new Date();
+  if (isNaN(d)) return '';
+  const o = { month: 'short', day: 'numeric' };
+  if (d.getFullYear() !== n.getFullYear()) o.year = 'numeric';
+  return d.toLocaleDateString(undefined, o);
+}
+
+function view() {
+  let l = Object.values(posts).filter(p => valid(p).length);
+  if (cur !== 'all') l = l.filter(p => p.folders.includes(cur));
+  if (q) {
+    const t = q.toLowerCase();
+    l = l.filter(p => [p.name, p.handle, p.text, ...valid(p).map(fname)].join(' ').toLowerCase().includes(t));
+  }
+  const by = {
+    saved: (a, b) => (b.saved || 0) - (a.saved || 0),
+    old: (a, b) => (a.saved || 0) - (b.saved || 0),
+    time: (a, b) => String(b.time || '').localeCompare(String(a.time || ''))
+  }[sort];
+  return l.sort(by);
+}
+
+function render() {
+  if (cur !== 'all' && !folders.some(f => f.id === cur)) cur = 'all';
+  for (const id of addSel) if (!folders.some(f => f.id === id)) addSel.delete(id);
+  const fl = sorted();
+  const counts = { all: 0 };
+  for (const p of Object.values(posts)) {
+    const v = valid(p);
+    if (!v.length) continue;
+    counts.all++;
+    for (const f of v) counts[f] = (counts[f] || 0) + 1;
+  }
+
+  $('#achips').innerHTML = fl.map(f => `<button type="button" class="chip" data-a="${esc(f.id)}" aria-pressed="${addSel.has(f.id)}">${esc(f.name)}</button>`).join('')
+    + `<button type="button" class="chip add" data-a="+">New folder</button>`;
+
+  $('#folders').innerHTML = [['all', 'All saved'], ...fl.map(f => [f.id, f.name])]
+    .map(([id, nm]) => `<button type="button" class="f" data-f="${esc(id)}" aria-current="${cur === id}">${esc(nm)}<span>${counts[id] || 0}</span></button>`).join('')
+    + `<button type="button" id="newf" class="ghost">New folder</button>`;
+
+  $('#cur').textContent = cur === 'all' ? 'All saved' : fname(cur);
+  $('#editf').hidden = cur === 'all';
+
+  const L = $('#list');
+  if (!ready()) {
+    L.innerHTML = `<div class="empty"><b>${slow ? 'Still connecting' : 'Loading your folders'}</b>${slow ? 'Your folders will show up as soon as the connection comes through.' : 'One moment.'}</div>`;
+    $('#count').textContent = '';
+    $('#more').hidden = true;
+    return;
+  }
+  const l = view();
+  const total = cur === 'all' ? counts.all : (counts[cur] || 0);
+  $('#count').textContent = `${total} post${total === 1 ? '' : 's'}` + (q ? ` · ${l.length} match${l.length === 1 ? '' : 'es'}` : '');
+  if (!counts.all) {
+    L.innerHTML = folders.length
+      ? `<div class="empty"><b>Nothing saved yet</b>In the X app, tap Share on a post, then Copy link. Paste it in the box at the top, pick a folder and tap Save.</div>`
+      : `<div class="empty"><b>Start with a folder</b>Tap New folder at the top, then paste a post link from X. Or load a backup file from your PC at the bottom of this page.</div>`;
+  } else if (!l.length) {
+    L.innerHTML = `<div class="empty"><b>${q ? 'No matches' : 'This folder is empty'}</b>${q ? 'Try a different word.' : 'Paste a post link at the top and pick this folder.'}</div>`;
+  } else {
+    L.innerHTML = l.slice(0, shown).map(card).join('');
+  }
+  $('#more').hidden = l.length <= shown;
+}
+
+// Long posts: show 4 lines with "Show more"; while searching, start the preview where the match is.
+const openTxt = new Set();
+function textBlock(p) {
+  if (!p.text) return `<p class="txt none">Saved from a link. Open it on X to see the post.</p>`;
+  const text = String(p.text), open = openTxt.has(p.id);
+  let shown = text;
+  if (q && !open) {
+    const i = text.toLowerCase().indexOf(q.toLowerCase());
+    if (i > 100) shown = '…' + text.slice(i - 50);
+  }
+  const long = text.length > 200 || (text.match(/\n/g) || []).length > 3;
+  return `<p class="txt${open ? ' open' : ''}">${esc(shown)}</p>` +
+    (long ? `<button type="button" class="more" data-act="txt">${open ? 'Show less' : 'Show more'}</button>` : '') +
+    (p.partial ? `<p class="part">Only the start of this post was saved. Open it on X on your PC once and the rest is added.</p>` : '');
+}
+
+function card(p) {
+  const url = /^https:\/\//.test(p.url || '') ? p.url : `https://x.com/i/web/status/${p.id}`;
+  const v = valid(p);
+  const others = cur === 'all' ? v : v.filter(f => f !== cur);
+  const pick = pickOpen === p.id ? `<div class="pickm">${sorted().map(f =>
+    `<label><input type="checkbox" data-pf="${esc(f.id)}"${v.includes(f.id) ? ' checked' : ''}>${esc(f.name)}</label>`).join('')}</div>` : '';
+  const who = p.name || (p.handle ? '@' + p.handle : 'Post');
+  return `<article class="post" data-id="${esc(p.id)}">
+    <div class="av" aria-hidden="true">${esc(String(p.name || p.handle || '?').charAt(0).toUpperCase())}${p.video ? '<i>Video</i>' : ''}</div>
+    <div>
+      <div class="who"><b>${esc(who)}</b>${p.handle && p.name ? `<span>@${esc(p.handle)}</span>` : ''}${p.time ? `<span>${esc(fmt(p.time))}</span>` : ''}<span>Saved ${esc(fmt(p.saved))}</span></div>
+      ${textBlock(p)}
+      ${others.length ? `<div class="tags">${others.map(f => `<span>${esc(fname(f))}</span>`).join('')}</div>` : ''}
+      <div class="acts">
+        <a href="${esc(url)}" target="_blank" rel="noopener">Open on X</a>
+        <button type="button" class="ghost" data-act="pick" aria-expanded="${pickOpen === p.id}">Folders</button>
+        <button type="button" class="ghost" data-act="rm">${cur === 'all' ? 'Delete' : 'Remove'}</button>
+      </div>
+    </div>
+    ${pick}
+  </article>`;
+}
+
+function say(t) { $('#msg').textContent = t; }
+let tt = 0;
+function toast(t, u) {
+  undo = u;
+  $('#toastt').textContent = t;
+  $('#toast').hidden = false;
+  clearTimeout(tt);
+  tt = setTimeout(() => { $('#toast').hidden = true; undo = null; }, 7000);
+}
+
+// ---------- events ----------
+$('#folders').addEventListener('click', e => {
+  if (e.target.closest('#newf')) return openDlg(null);
+  const b = e.target.closest('[data-f]');
+  if (!b) return;
+  cur = b.dataset.f; shown = PAGE; pickOpen = null; say('');
+  if (cur !== 'all') addSel = new Set([cur]);
+  render();
+});
+$('#achips').addEventListener('click', e => {
+  const b = e.target.closest('[data-a]');
+  if (!b) return;
+  if (b.dataset.a === '+') return openDlg(null, true);
+  const id = b.dataset.a;
+  addSel.has(id) ? addSel.delete(id) : addSel.add(id);
+  b.setAttribute('aria-pressed', addSel.has(id));
+});
+$('#search').addEventListener('input', e => { q = e.target.value.trim(); shown = PAGE; render(); });
+$('#sort').addEventListener('change', e => { sort = e.target.value; render(); });
+$('#more').addEventListener('click', () => { shown += PAGE; render(); });
+
+$('#addf').addEventListener('submit', async e => {
+  e.preventDefault();
+  const m = $('#amsg');
+  if (!store || !ready()) { m.textContent = 'Still loading your folders. Try again in a moment.'; return; }
+  const found = [...$('#url').value.matchAll(RX)];
+  if (!found.length) { m.textContent = "That doesn't look like a link to a post on X."; return; }
+  if (!folders.length) { m.textContent = 'Make a folder first with New folder.'; return; }
+  if (!addSel.size) { m.textContent = 'Pick at least one folder.'; return; }
+  const seen = new Set();
+  for (const x of found) {
+    const id = x[2], handle = x[1] || '';
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const old = posts[id];
+    const p = old ? { ...old, folders: [...new Set([...valid(old), ...addSel])] } : {
+      id, handle, name: '', text: '', time: '', thumb: '', video: false, saved: Date.now(),
+      url: handle ? `https://x.com/${handle}/status/${id}` : `https://x.com/i/web/status/${id}`,
+      folders: [...addSel]
+    };
+    if (!(await putP(p))) { m.textContent = "Couldn't save. Try again."; return; }
+  }
+  $('#url').value = '';
+  const names = [...addSel].map(fname).join(', ');
+  m.textContent = `Saved ${seen.size} post${seen.size === 1 ? '' : 's'} to ${names}.`;
+});
+
+$('#list').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-act]');
+  if (!b) return;
+  const id = b.closest('.post').dataset.id, p = posts[id];
+  if (!p) return;
+  if (b.dataset.act === 'txt') { openTxt.has(id) ? openTxt.delete(id) : openTxt.add(id); render(); return; }
+  if (b.dataset.act === 'pick') { pickOpen = pickOpen === id ? null : id; render(); return; }
+  if (b.dataset.act === 'rm') {
+    const before = { ...p };
+    const after = cur === 'all' ? [] : valid(p).filter(f => f !== cur);
+    const removed = valid(p).filter(f => !after.includes(f));
+    await putP({ ...p, folders: after });
+    toast(after.length ? `Removed from ${fname(cur)}` : 'Post deleted', () => restore(before, removed));
+  }
+});
+$('#list').addEventListener('change', async e => {
+  const c = e.target.closest('input[data-pf]');
+  if (!c) return;
+  const id = c.closest('.post').dataset.id, p = posts[id];
+  if (!p) return;
+  const s = new Set(valid(p));
+  c.checked ? s.add(c.dataset.pf) : s.delete(c.dataset.pf);
+  const before = { ...p };
+  if (!s.size) pickOpen = null;
+  await putP({ ...p, folders: [...s] });
+  if (!s.size) toast('Post deleted', () => restore(before, [c.dataset.pf]));
+});
+function restore(before, removed) {
+  const now = posts[before.id];
+  return putP({ ...(now || before), folders: [...new Set([...(now ? valid(now) : []), ...removed])] });
+}
+$('#undo').addEventListener('click', async () => {
+  const u = undo; undo = null;
+  $('#toast').hidden = true;
+  if (u) await u();
+});
+
+// Folder dialog
+let dEdit = null, dArm = false, dForAdd = false;
+function openDlg(id, forAdd) {
+  if (!store || !ready()) { say('Still loading your folders. Try again in a moment.'); return; }
+  dEdit = id; dArm = false; dForAdd = !!forAdd;
+  $('#dtitle').textContent = id ? 'Rename or delete folder' : 'New folder';
+  $('#fname').value = id ? fname(id) : '';
+  $('#ddel').hidden = !id;
+  $('#ddel').textContent = 'Delete folder';
+  $('#dlg').showModal();
+  $('#fname').focus();
+}
+$('#editf').addEventListener('click', () => openDlg(cur));
+$('#dcancel').addEventListener('click', () => $('#dlg').close());
+$('#dform').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!$('#dlg').open) return;
+  if (!store || !ready()) { say('Still loading your folders. Try again in a moment.'); return; }
+  const name = $('#fname').value.trim();
+  if (!name) { $('#fname').focus(); return; }
+  $('#dlg').close();
+  if (dEdit) {
+    const f = folders.find(x => x.id === dEdit);
+    if (f) await putF({ ...f, name });
+  } else {
+    const same = folders.find(x => String(x.name).toLowerCase() === name.toLowerCase());
+    const f = same || { id: newId(), name, created: Date.now() };
+    if (!same) await putF(f);
+    addSel.add(f.id);
+    if (!dForAdd) cur = f.id;
+    render();
+  }
+});
+$('#ddel').addEventListener('click', async () => {
+  if (!dArm) { dArm = true; $('#ddel').textContent = 'Tap again to delete'; return; }
+  const fid = dEdit;
+  $('#dlg').close();
+  let gone = 0;
+  for (const p of Object.values(posts)) {
+    if (!(p.folders || []).includes(fid)) continue;
+    const left = valid(p).filter(f => f !== fid);
+    if (!left.length) gone++;
+    await putP({ ...p, folders: left });
+  }
+  await rmF(fid);
+  cur = 'all';
+  render();
+  say(`Folder deleted${gone ? `, along with ${gone} post${gone === 1 ? '' : 's'} that were only in it` : ''}.`);
+});
+
+// ---------- backups (same format as the PC extension) ----------
+$('#import').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  const m = $('#bmsg');
+  if (!file) return;
+  if (!store || !ready()) { m.textContent = 'Still loading your folders. Try again in a moment.'; return; }
+  let b;
+  try { b = JSON.parse(await file.text()); } catch { m.textContent = "That file isn't a backup from Post folders."; return; }
+  const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+  if (!isObj(b) || b.app !== 'post-folders' || !isObj(b.idx) || !isObj(b.posts)) { m.textContent = "That file isn't a backup from Post folders."; return; }
+  // Folders: match by id first, then by name, so nothing is doubled up.
+  // Each folder here is matched to at most one folder from the file.
+  const map = Object.create(null), used = new Set(), newF = [], pool = [...folders];
+  const list = (Array.isArray(b.folders) ? b.folders : []).filter(f => isObj(f) && f.id != null && String(f.id) !== '');
+  const later = [];
+  for (const f of list) {
+    const hit = pool.find(x => x.id === String(f.id));
+    if (hit) { map[String(f.id)] = hit.id; used.add(hit.id); } else later.push(f);
+  }
+  for (const f of later) {
+    const name = String(f.name || 'Folder').slice(0, 40);
+    const hit = pool.find(x => !used.has(x.id) && String(x.name).toLowerCase() === name.toLowerCase());
+    if (hit) { map[String(f.id)] = hit.id; used.add(hit.id); continue; }
+    const nf = { id: String(f.id), name, created: +f.created || Date.now() };
+    map[nf.id] = nf.id; used.add(nf.id); pool.push(nf); newF.push(nf);
+  }
+  const out = [];
+  let added = 0;
+  for (const id of Object.keys(b.idx)) {
+    const src = b.posts[id];
+    if (!/^\d+$/.test(id) || !Array.isArray(b.idx[id]) || !isObj(src)) continue;
+    const fs = [...new Set(b.idx[id].map(f => map[String(f)]).filter(Boolean))];
+    if (!fs.length) continue;
+    const old = posts[id];
+    const clean = {
+      id, handle: String(src.handle || '').slice(0, 15), name: String(src.name || '').slice(0, 80),
+      text: String(src.text || '').slice(0, 30000), partial: !!src.partial, time: String(src.time || ''), thumb: '',
+      video: !!src.video, saved: +src.saved || Date.now(),
+      url: /^https:\/\//.test(src.url || '') ? String(src.url) : `https://x.com/i/web/status/${id}`
+    };
+    if (!old) { out.push({ ...clean, folders: fs }); added++; continue; }
+    const merged = { ...clean, ...old, folders: [...new Set([...valid(old), ...fs])] };
+    let changed = merged.folders.length !== valid(old).length;
+    // Keep whichever copy has more of the post's text (e.g. the PC filled in a long post).
+    if (clean.text.length > String(old.text || '').length) { merged.text = clean.text; merged.partial = clean.partial; changed = true; }
+    // Fill in details a post saved from a link doesn't have yet.
+    for (const k of ['name', 'time', 'video']) if (!old[k] && clean[k]) { merged[k] = clean[k]; changed = true; }
+    if (!old.handle && clean.handle) { merged.handle = clean.handle; merged.url = clean.url; changed = true; }
+    if (changed) out.push(merged);
+  }
+  if (!newF.length && !out.length) { m.textContent = 'Backup loaded. Everything in it was already here.'; return; }
+  folders.push(...newF);
+  for (const p of out) posts[p.id] = p;
+  render();
+  try { await store.bulk(newF, out); }
+  catch { await failed(); m.textContent = "Couldn't load the backup. Try again."; return; }
+  m.textContent = added ? `Backup loaded: ${added} new post${added === 1 ? '' : 's'} added.` : 'Backup loaded. Missing details were filled in.';
+});
+
+$('#export').addEventListener('click', async () => {
+  const m = $('#bmsg');
+  const out = { app: 'post-folders', version: 1, folders: folders.map(f => ({ id: f.id, name: f.name, created: f.created })), idx: {}, posts: {} };
+  for (const p of Object.values(posts)) {
+    const v = valid(p);
+    if (!v.length) continue;
+    out.idx[p.id] = v;
+    const { folders: _, ...rest } = p;
+    out.posts[p.id] = rest;
+  }
+  const t = new Date();
+  const name = `post-folders-${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}.json`;
+  const file = new File([JSON.stringify(out)], name, { type: 'application/json' });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file] });
+      m.textContent = 'Backup file ready.';
+      return;
+    }
+  } catch (e) {
+    if (e && e.name === 'AbortError') { m.textContent = "The backup file wasn't saved."; return; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  m.textContent = 'Backup file saved.';
+});
+
+// ---------- start ----------
+render();
+const inSafariTab = navigator.standalone === false;   // iPhone Safari, not opened from the Home Screen
+if (inSafariTab) $('#hs').hidden = false;
+(async () => {
+  let ok = false;
+  for (let t = 0; t < 3 && !ok && 'indexedDB' in self; t++) {
+    try { await useIDB(); ok = true; } catch { await new Promise(r => setTimeout(r, 300)); }
+  }
+  if (!ok) useLocal();
+  setSync(inSafariTab ? 'Open it from your Home Screen' : ok ? 'Saved on this device' : 'Saved in this browser', !inSafariTab);
+  try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch {}
+})();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
