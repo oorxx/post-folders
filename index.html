@@ -99,7 +99,7 @@ a.media{cursor:pointer}
 @media (max-width:700px){.media{width:calc(100% + 52px);max-width:none;margin-left:-52px}}
 .play{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:rgba(0,0,0,.4);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.75),0 6px 20px rgba(0,0,0,.25)}
 .play::after{content:"";position:absolute;left:26px;top:20px;border-style:solid;border-width:12px 0 12px 19px;border-color:transparent transparent transparent #fff}
-.post.seen>*{opacity:.5}.seenb[aria-pressed="true"]{color:var(--blue);font-weight:600}
+.post.seen>*{opacity:.5}.kind{font-size:11px;font-weight:700;padding:1px 7px;border-radius:9999px;background:var(--fill)}.k-yt{background:#ff0033;color:#fff}.k-rd{background:#ff4500;color:#fff}.k-tt,.k-th{background:#111;color:#fff;box-shadow:inset 0 0 0 1px #444}.k-ig{background:#d6249f;color:#fff}.k-w{background:var(--blue);color:#fff}.ttl{font-weight:700;margin:4px 0 2px;line-height:1.3}.seenb[aria-pressed="true"]{color:var(--blue);font-weight:600}
 .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}
 .acts a{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:9999px;background:var(--blue);color:#fff;font-weight:600;text-decoration:none;font-size:15px}
 .acts a:hover{background:var(--blueH)}
@@ -185,7 +185,7 @@ dialog h3{margin:0 0 14px;font-size:18px;font-weight:600}
     <p id="smsg" class="smsg" role="status" hidden></p>
     <p id="hs" class="hs" hidden><b>Add this to your Home Screen first.</b> Tap Share, then Add to Home Screen, and open it from the new icon. On iPhone, folders saved here in Safari stay separate from the Home Screen app, and Safari can clear them if you don't visit for a while.</p>
     <form id="addf" autocomplete="off">
-      <div class="urow"><input id="url" type="text" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="Paste a post link from X" aria-label="Post link"><button type="button" id="paste" class="ghost">Paste</button></div>
+      <div class="urow"><input id="url" type="text" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="Paste any link: X, YouTube, Reddit, a web page…" aria-label="Link"><button type="button" id="paste" class="ghost">Paste</button></div>
       <p class="lab">Save to</p>
       <div class="chips" id="achips"></div>
       <div class="arow"><button type="submit" id="save">Save</button><span id="amsg" role="status"></span></div>
@@ -202,6 +202,9 @@ dialog h3{margin:0 0 14px;font-size:18px;font-weight:600}
         <option value="saved">Newest saved</option>
         <option value="old">Oldest saved</option>
         <option value="time">Newest posts</option>
+      </select>
+      <select id="from" aria-label="From">
+        <option value="all">Everywhere</option><option value="x">X</option><option value="yt">YouTube</option><option value="rd">Reddit</option><option value="tt">TikTok</option><option value="ig">Instagram</option><option value="th">Threads</option><option value="w">Web pages</option>
       </select>
       <select id="show" aria-label="Show">
         <option value="all">All posts</option>
@@ -280,6 +283,7 @@ const core = typeof PF === 'object' && PF && ['sync', 'needsLookup', 'fp', 'clea
   .every(k => typeof PF[k] === 'function') ? PF : null;
 const NEWF = /^New folder from X( \d+)?$/;
 const noAv = new Set();   // posts whose profile picture wouldn't load: shown with the letter
+const noPic = new Set();  // other sites' pictures that would not load: left out
 const NO_CORE = 'Sync is unavailable until the app can reload while online.';
 // Small stand-ins for what the local features need when the engine is missing.
 const lo = {
@@ -317,10 +321,19 @@ const lo = {
   }
 };
 const C = core || lo;
+const KINDS = C.KINDS || { x: 'X' }, kindOf = id => C.kindOf ? C.kindOf(id) : 'x';
+const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return 'Link'; } };
+// Every link in a piece of text, once each (X posts only if the engine didn't load).
+function links(text) {
+  const out = new Map();
+  if (!C.parseLink) { for (const x of String(text).matchAll(RX)) if (!out.has(x[2])) out.set(x[2], { id: x[2], handle: x[1] || '' }); return [...out.values()]; }
+  for (const w of String(text).split(/\s+/)) { const l = /https?:\/\//i.test(w) && C.parseLink(w); if (l && !out.has(l.id)) out.set(l.id, l); }
+  return [...out.values()];
+}
 
 let folders = [], posts = {};            // posts: {id: {..., folders:[ids]}}
 let gotF = false, gotP = false, slow = false;
-let show = 'all', cur = 'all', q = '', sort = 'saved', shown = PAGE, pickOpen = null, undo = null;
+let from = 'all', show = 'all', cur = 'all', q = '', sort = 'saved', shown = PAGE, pickOpen = null, undo = null;
 let addSel = new Set();
 let store = null, usingIDB = false;
 let inflight = 0, uiStale = false;      // local saves still on their way to storage
@@ -695,9 +708,10 @@ function view() {
   let l = Object.values(posts).filter(p => valid(p).length);
   if (cur !== 'all') l = l.filter(p => p.folders.includes(cur));
   if (show !== 'all') l = l.filter(p => (+p.seen > 0) === (show === 'seen'));
+  if (from !== 'all') l = l.filter(p => kindOf(p.id) === from);
   if (q) {
     const t = q.toLowerCase();
-    l = l.filter(p => [p.name, p.handle, p.text, ...valid(p).map(fname)].join(' ').toLowerCase().includes(t));
+    l = l.filter(p => [p.name, p.handle, p.text, p.title, p.site, p.url, KINDS[kindOf(p.id)], ...valid(p).map(fname)].join(' ').toLowerCase().includes(t));
   }
   const by = {
     saved: (a, b) => (b.saved || 0) - (a.saved || 0),
@@ -759,6 +773,7 @@ function render() {
 // Long posts: show 4 lines with "Show more"; while searching, start the preview where the match is.
 const openTxt = new Set();
 function textBlock(p) {
+  if (!p.text && kindOf(p.id) !== 'x') return p.title ? '' : `<p class="txt none">${esc(String(p.url || '').replace(/^https?:\/\/(www\.)?/, '').slice(0, 100))}</p>`;
   if (!p.text) {
     if (p.lk && !p.name) return `<p class="txt none">This post couldn't be loaded. It may be deleted or private.</p>`;
     if (p.name || p.thumb) return '';   // a post with only a picture
@@ -788,6 +803,10 @@ function pic(u, size) {
 }
 const ratio = p => p.w > 0 && p.h > 0 ? Math.min(2, Math.max(.8, p.w / p.h)).toFixed(4) : '1.7778';
 function media(p, url) {
+  if (kindOf(p.id) !== 'x') {
+    if (!/^https:\/\//.test(p.thumb || '') || noPic.has(p.id)) return '';
+    return `<a class="media" href="${esc(url)}" target="_blank" rel="noopener" style="aspect-ratio:${ratio(p)}"><img src="${esc(p.thumb)}" loading="lazy" decoding="async" alt="">${p.video ? '<span class="play" aria-hidden="true"></span>' : ''}</a>`;
+  }
   if (!/^https:\/\/pbs\.twimg\.com\//.test(p.thumb || '')) return '';
   const s = pic(p.thumb, 'small'), m = pic(p.thumb, 'medium');
   const img = `<img src="${esc(s || p.thumb)}"${s ? ` srcset="${esc(s)} 680w, ${esc(m)} 1200w" sizes="(max-width: 700px) 100vw, 560px"` : ''} loading="lazy" decoding="async" alt="">`;
@@ -798,23 +817,26 @@ function media(p, url) {
 }
 
 function card(p) {
-  const url = /^https:\/\//.test(p.url || '') ? p.url : `https://x.com/i/web/status/${p.id}`;
+  const kind = kindOf(p.id), isX = kind === 'x', pre = kind === 'rd' ? 'r/' : '@';
+  const url = /^https?:\/\//.test(p.url || '') ? p.url : `https://x.com/i/web/status/${p.id}`;
   const big = media(p, url);
   const v = valid(p);
   const others = cur === 'all' ? v : v.filter(f => f !== cur);
   const pick = pickOpen === p.id ? `<div class="pickm">${sorted().map(f =>
     `<label><input type="checkbox" data-pf="${esc(f.id)}"${v.includes(f.id) ? ' checked' : ''}>${esc(f.name)}</label>`).join('')}</div>` : '';
-  const who = p.name || (p.handle ? '@' + p.handle : 'Post');
+  const who = p.name || (p.handle ? pre + p.handle : isX ? 'Post' : p.site || hostOf(p.url));
+  const L = String(p.name || p.handle || p.title || p.site || '?').charAt(0).toUpperCase();
   const seen = +p.seen > 0;
   return `<article class="post${seen ? ' seen' : ''}" data-id="${esc(p.id)}">
-    <div class="av" aria-hidden="true" data-l="${esc(String(p.name || p.handle || '?').charAt(0).toUpperCase())}">${/^https:\/\/pbs\.twimg\.com\/profile_images\//.test(p.av || '') && !noAv.has(p.id) ? `<img src="${esc(p.av)}" alt="" loading="lazy" decoding="async">` : esc(String(p.name || p.handle || '?').charAt(0).toUpperCase())}${p.video && !big ? '<i>Video</i>' : ''}</div>
+    <div class="av" aria-hidden="true" data-l="${esc(L)}">${(isX ? /^https:\/\/pbs\.twimg\.com\/profile_images\// : /^https:\/\//).test(p.av || '') && !noAv.has(p.id) ? `<img src="${esc(p.av)}" alt="" loading="lazy" decoding="async">` : esc(L)}${p.video && !big ? '<i>Video</i>' : ''}</div>
     <div>
-      <div class="who"><b>${esc(who)}</b>${p.handle && p.name ? `<span>@${esc(p.handle)}</span>` : ''}${p.time ? `<span>${esc(fmt(p.time))}</span>` : ''}<span>Saved ${esc(fmt(p.saved))}</span></div>
+      <div class="who">${isX ? '' : `<span class="kind k-${kind}">${KINDS[kind]}</span>`}<b>${esc(who)}</b>${p.handle && p.name ? `<span>${pre}${esc(p.handle)}</span>` : ''}${p.time ? `<span>${esc(fmt(p.time))}</span>` : ''}<span>Saved ${esc(fmt(p.saved))}</span></div>
+      ${p.title ? `<p class="ttl">${esc(p.title)}</p>` : ''}
       ${textBlock(p)}
       ${big}
       ${others.length ? `<div class="tags">${others.map(f => `<span>${esc(fname(f))}</span>`).join('')}</div>` : ''}
       <div class="acts">
-        <a href="${esc(url)}" target="_blank" rel="noopener">Open on X</a>
+        <a href="${esc(url)}" target="_blank" rel="noopener">${kind === 'w' ? 'Open page' : 'Open on ' + KINDS[kind]}</a>
         <button type="button" class="ghost seenb" data-act="seen" aria-pressed="${seen}">${seen ? '✓ Seen' : 'Mark seen'}</button>
         <button type="button" class="ghost" data-act="pick" aria-expanded="${pickOpen === p.id}">Folders</button>
         <button type="button" class="ghost" data-act="rm">${cur === 'all' ? 'Delete' : 'Remove'}</button>
@@ -854,29 +876,30 @@ $('#achips').addEventListener('click', e => {
 $('#search').addEventListener('input', e => { q = e.target.value.trim(); shown = PAGE; render(); });
 $('#sort').addEventListener('change', e => { sort = e.target.value; render(); });
 $('#show').addEventListener('change', e => { show = e.target.value; shown = PAGE; render(); });
+$('#from').addEventListener('change', e => { from = e.target.value; shown = PAGE; render(); });
 $('#more').addEventListener('click', () => { shown += PAGE; render(); });
 
 $('#addf').addEventListener('submit', async e => {
   e.preventDefault();
   const m = $('#amsg');
   if (!store || !ready()) { m.textContent = 'Still loading your folders. Try again in a moment.'; return; }
-  const found = [...$('#url').value.matchAll(RX)];
-  if (!found.length) { m.textContent = "That doesn't look like a link to a post on X."; return; }
+  const found = links($('#url').value);
+  if (!found.length) { m.textContent = "That doesn't look like a link."; return; }
   if (!folders.length) { m.textContent = 'Make a folder first with New folder.'; return; }
   if (!addSel.size) { m.textContent = 'Pick at least one folder.'; return; }
   const seen = new Set();
   for (const x of found) {
-    const id = x[2], handle = x[1] || '';
+    const id = x.id, handle = x.handle || '';
     if (seen.has(id)) continue;
     seen.add(id);
     const old = posts[id];
     const p = old ? { ...old, folders: [...new Set([...valid(old), ...addSel])] }
-      : { ...C.cleanPost(id, { handle, saved: Date.now() }), folders: [...addSel] };
+      : { ...C.cleanPost(id, { handle, url: x.url, saved: Date.now() }), folders: [...addSel] };
     if (!(await putP(p))) { m.textContent = "Couldn't save. Try again."; return; }
   }
   $('#url').value = '';
   const names = [...addSel].map(fname).join(', ');
-  m.textContent = `Saved ${seen.size} post${seen.size === 1 ? '' : 's'} to ${names}.`;
+  m.textContent = `Saved ${seen.size} link${seen.size === 1 ? '' : 's'} to ${names}.`;
 });
 
 $('#list').addEventListener('click', async e => {
@@ -919,6 +942,7 @@ $('#list').addEventListener('error', e => {
   }
   const avBox = i.closest('.av');
   if (avBox) { if (el) noAv.add(el.dataset.id); i.replaceWith(document.createTextNode(avBox.dataset.l || '?')); return; }
+  if (p && kindOf(p.id) !== 'x' && i.closest('.media')) { noPic.add(p.id); i.closest('.media').remove(); return; }
   const box = i.closest('.media');
   if (box) box.classList.add('broken');
 }, true);

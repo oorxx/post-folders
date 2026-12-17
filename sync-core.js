@@ -17,6 +17,10 @@
 const API = 'https://api.github.com';
 const FX = 'https://api.fxtwitter.com/status/';
 const DATA = 'data.json', LIST = 'folders.txt', INBOX = 'inbox/';
+// Links that aren't X posts (YouTube, Reddit, web pages…) are also kept in links.json: versions from
+// before they existed only read and write data.json, and would drop them from it; links.json, which
+// they never touch, keeps them safe until every device has updated.
+const LINKS = 'links.json';
 const MAX_TEXT = 30000;
 const RX = /https?:\/\/(?:www\.|mobile\.)?(?:x|twitter|fxtwitter|vxtwitter|fixupx|fixvx)\.com\/(?:i\/web|([A-Za-z0-9_]{1,15}))\/status(?:es)?\/(\d+)/;
 
@@ -29,23 +33,80 @@ const newId = () => 'f' + Date.now().toString(36) + Math.random().toString(36).s
 const pbs = u => /^https:\/\/pbs\.twimg\.com\//.test(u || '') ? String(u) : '';
 // Profile pictures: always the 200 px size, whichever size the link came in.
 const avUrl = u => /^https:\/\/pbs\.twimg\.com\/profile_images\//.test(u || '') && !/[\s"'<>]/.test(u) ? String(u).replace(/_(normal|bigger|mini|x96|400x400)(\.\w+)$/, '_200x200$2') : '';
+// ---------- kinds of link ----------
+// X posts keep their plain number as id (as always). Everything else gets a prefix: yt:, rd:, tt:, ig:,
+// th:, or w: for any other web page (w: + a hash of its address, the same on every device).
+const KINDS = { x: 'X', yt: 'YouTube', rd: 'Reddit', tt: 'TikTok', ig: 'Instagram', th: 'Threads', w: 'Web' };
+const isId = id => /^(?:\d{1,25}|(?:yt|rd|tt|ig|th|w):[A-Za-z0-9_-]{1,64})$/.test(String(id));
+const kindOf = id => { const m = /^([a-z]{1,3}):/.exec(String(id)); return m && KINDS[m[1]] ? m[1] : 'x'; };
+const webUrl = u => /^https?:\/\/[^\s"'<>]{1,2000}$/i.test(u || '') ? String(u) : '';
+function hash(s) {   // two FNV-1a passes, 64 bits as base 36
+  let a = 0x811c9dc5, b = 0x01000193 ^ 0x5bd1e995;
+  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 16777619) >>> 0; b = Math.imul(b ^ c, 2246822519) >>> 0; }
+  return a.toString(36) + b.toString(36);
+}
+// The same page shared from different places should be one item: drop the #part and tracking tags.
+function normUrl(u) {
+  for (const k of [...u.searchParams.keys()]) if (/^(utm_\w+|fbclid|gclid|dclid|mc_eid|igshid|igsh|ref_src|_ga)$/i.test(k)) u.searchParams.delete(k);
+  u.hash = '';
+  return u.toString();
+}
+// Find the first link in a piece of text and say what it is: {id, url, handle?} or null.
+function parseLink(text) {
+  const s = String(text || '');
+  const x = s.match(RX);
+  if (x) return { id: x[2], handle: x[1] || '', url: postUrl(x[2], x[1] || '') };
+  const m = s.match(/https?:\/\/[^\s"'<>]+/i);
+  if (!m) return null;
+  let u;
+  try { u = new URL(m[0].replace(/[).,!?;:]+$/, '')); } catch { return null; }
+  const h = u.hostname.toLowerCase().replace(/^(?:www|m|mobile|music|old|new)\./, ''), p = u.pathname;
+  let k;
+  if (h === 'youtube.com' || h === 'youtube-nocookie.com') {
+    let v = u.searchParams.get('v');
+    const s2 = /^\/(shorts|live|embed)\/([\w-]{11})/.exec(p);
+    if (s2) v = s2[2];
+    if (/^[\w-]{11}$/.test(v || '')) return { id: 'yt:' + v, url: s2 && s2[1] === 'shorts' ? `https://www.youtube.com/shorts/${v}` : `https://www.youtube.com/watch?v=${v}` };
+  }
+  if (h === 'youtu.be' && (k = /^\/([\w-]{11})/.exec(p))) return { id: 'yt:' + k[1], url: `https://www.youtube.com/watch?v=${k[1]}` };
+  if (/(?:^|\.)reddit\.com$/.test(h) && (k = /^\/r\/(\w{1,30})\/comments\/([a-z0-9]{1,12})(?:\/([^/?#]*))?/i.exec(p)))
+    return { id: 'rd:' + k[2].toLowerCase(), handle: k[1], url: `https://www.reddit.com/r/${k[1]}/comments/${k[2].toLowerCase()}/${k[3] ? k[3] + '/' : ''}` };
+  if (/(?:^|\.)reddit\.com$/.test(h) && (k = /^\/comments\/([a-z0-9]{1,12})/i.exec(p))) return { id: 'rd:' + k[1].toLowerCase(), url: `https://www.reddit.com/comments/${k[1].toLowerCase()}/` };
+  if (h === 'redd.it' && (k = /^\/([a-z0-9]{1,12})\/?$/i.exec(p))) return { id: 'rd:' + k[1].toLowerCase(), url: `https://www.reddit.com/comments/${k[1].toLowerCase()}/` };
+  if (/(?:^|\.)tiktok\.com$/.test(h)) {
+    if ((k = /^\/@([\w.]{1,40})\/(?:video|photo)\/(\d{5,25})/.exec(p))) return { id: 'tt:' + k[2], handle: k[1], url: `https://www.tiktok.com/@${k[1]}/video/${k[2]}` };
+    // Short share links (vm.tiktok.com/ABC, tiktok.com/t/ABC) can't be opened up without visiting them.
+    if ((k = /^\/(?:t\/)?([A-Za-z0-9]{5,20})\/?$/.exec(p)) && (h !== 'tiktok.com' || /^\/t\//.test(p))) return { id: 'tt:' + k[1], url: `https://${u.hostname}${p}` };
+  }
+  if (h === 'instagram.com' && (k = /^\/(?:[\w.]{1,30}\/)?(p|reels?|tv)\/([\w-]{5,40})/.exec(p)))
+    return { id: 'ig:' + k[2], url: `https://www.instagram.com/${k[1] === 'p' ? 'p' : 'reel'}/${k[2]}/` };
+  if (/^threads\.(?:net|com)$/.test(h) && (k = /^\/@([\w.]{1,30})\/post\/([\w-]{5,40})/.exec(p)))
+    return { id: 'th:' + k[2], handle: k[1], url: `https://www.threads.com/@${k[1]}/post/${k[2]}` };
+  if (!/^https?:$/.test(u.protocol)) return null;
+  const url = normUrl(u);
+  return { id: 'w:' + hash(url), url };
+}
 const postUrl = (id, handle) => handle ? `https://x.com/${handle}/status/${id}` : `https://x.com/i/web/status/${id}`;
 
 // Clean one post's details (from a file, another device or a look-up).
 function cleanPost(id, p) {
   p = p && typeof p === 'object' ? p : {};
-  const handle = /^[A-Za-z0-9_]{1,15}$/.test(p.handle || '') ? p.handle : '';
-  const url = /^https:\/\/(?:www\.)?(?:x|twitter)\.com\/[^\s"'<>]*$/.test(p.url || '') ? String(p.url) : postUrl(id, handle);
+  const x = kindOf(id) === 'x';
+  const handle = (x ? /^[A-Za-z0-9_]{1,15}$/ : /^[\w.-]{1,40}$/).test(p.handle || '') ? p.handle : '';
+  const url = x ? (/^https:\/\/(?:www\.)?(?:x|twitter)\.com\/[^\s"'<>]*$/.test(p.url || '') ? String(p.url) : postUrl(id, handle))
+    : webUrl(p.url) || (parseLink(p.url || '') || {}).url || '';
   const out = {
     id, handle, name: str(p.name, 80), text: str(p.text, MAX_TEXT), partial: !!p.partial,
-    time: str(p.time, 40), thumb: pbs(p.thumb), video: !!p.video,
+    time: str(p.time, 40), thumb: x ? pbs(p.thumb) : webUrl(p.thumb), video: !!p.video,
     saved: +p.saved > 0 ? +p.saved : Date.now(), url
   };
   if (+p.w > 0 && +p.h > 0) { out.w = Math.round(+p.w); out.h = Math.round(+p.h); }
   if (+p.lk > 0) out.lk = +p.lk;
   if (+p.lkv > 0) out.lkv = Math.round(+p.lkv);
-  const av = avUrl(p.av);
+  const av = x ? avUrl(p.av) : /^https:\/\//.test(p.av || '') ? webUrl(p.av) : '';
   if (av) out.av = av;
+  if (!x && p.title) out.title = str(p.title, 300);
+  if (!x && p.site) out.site = str(p.site, 80);
   // Seen: when you marked it (a positive time), or when you unmarked it (the same, negative).
   // The latest change wins when two devices disagree.
   if (Number.isFinite(+p.seen) && +p.seen !== 0) out.seen = Math.round(+p.seen);
@@ -63,7 +124,7 @@ function fromBackup(b) {
   }
   const idx = b.idx && typeof b.idx === 'object' ? b.idx : {}, posts = b.posts && typeof b.posts === 'object' ? b.posts : {};
   for (const id of Object.keys(idx)) {
-    if (!/^\d{1,25}$/.test(id) || !Array.isArray(idx[id])) continue;
+    if (!isId(id) || !Array.isArray(idx[id])) continue;
     const fs = [...new Set(idx[id].map(String))].filter(f => own(s.folders, f));
     if (!fs.length) continue;
     s.idx[id] = fs.sort();
@@ -93,7 +154,7 @@ const listText = s => NEW_FOLDER + '\n' + [...new Set(Object.values(s.folders).m
 const dh = p => p ? [String(p.text || '').length, p.name || '', p.handle || '', p.time || '', p.thumb || '', p.partial ? 1 : 0, p.video ? 1 : 0, p.lk ? 1 : 0, p.w || 0,
   // Whether there's a profile picture, and whether it was looked up under the current rules: flags, not
   // the link itself, so two devices holding different links to the same picture don't keep swapping them.
-  p.av ? 1 : 0, (+p.lkv || 0) >= LKV ? 1 : 0, +p.seen || 0].join('|') : '';
+  p.av ? 1 : 0, (+p.lkv || 0) >= LKV ? 1 : 0, +p.seen || 0, p.title || '', p.site || ''].join('|') : '';
 function snap(s) {
   const f = {}, p = {};
   for (const id of Object.keys(s.folders)) f[id] = s.folders[id].name;
@@ -112,7 +173,7 @@ function mergeDetails(a, b) {
   if (!a) return b ? { ...b } : null;
   if (!b) return { ...a };
   const m = { ...b, ...a };
-  for (const k of ['name', 'time', 'thumb', 'w', 'h', 'av']) if (!a[k] && b[k]) m[k] = b[k];
+  for (const k of ['name', 'time', 'thumb', 'w', 'h', 'av', 'title', 'site']) if (!a[k] && b[k]) m[k] = b[k];
   if (!a.handle && b.handle) { m.handle = b.handle; m.url = b.url; }
   if (b.video) m.video = true;
   if (b.lk) m.lk = Math.max(a.lk || 0, b.lk);
@@ -178,11 +239,12 @@ function merge(L, R, base) {
 // ---------- inbox (posts shared from the X app) ----------
 function parseInbox(text) {
   text = String(text || '');
-  const m = text.match(RX);
-  if (!m) return null;
-  const names = text.split(/\r?\n/).map(s => s.trim()).filter(s => s && !isNewLine(s) && !/^https?:\/\//i.test(s) && !RX.test(s));
+  const link = parseLink(text);
+  if (!link) return null;
+  // Apps often share "Look at this https://…": a line holding a link is the link, not a folder name.
+  const names = text.split(/\r?\n/).map(s => s.trim()).filter(s => s && !isNewLine(s) && !/https?:\/\//i.test(s));
   const nf = text.split(/\r?\n/).some(s => isNewLine(s.trim()));
-  return { id: m[2], handle: m[1] || '', names: names.map(n => n.slice(0, 40)), nf };
+  return { id: link.id, handle: link.handle || '', url: link.url, names: names.map(n => n.slice(0, 40)), nf };
 }
 function applyInbox(M, items, now) {
   for (const it of items) {
@@ -204,7 +266,7 @@ function applyInbox(M, items, now) {
       fids.push(f.id);
     }
     M.idx[it.id] = [...new Set([...(M.idx[it.id] || []), ...fids])].sort();
-    if (!M.posts[it.id]) M.posts[it.id] = cleanPost(it.id, { handle: it.handle, saved: now });
+    if (!M.posts[it.id]) M.posts[it.id] = cleanPost(it.id, { handle: it.handle, url: it.url, saved: now });
   }
 }
 
@@ -238,15 +300,18 @@ async function lookup(id, fetchFn) {
 const oddTries = new Map();
 // A post needs a look-up when it has no details at all, or no profile picture and hasn't been looked
 // up since pictures were added (LKV): then it's looked up once, and only gaps are filled in.
-const needsLookup = p => !!p && ((!p.lk && !p.name && !p.text) || (!p.av && (+p.lkv || 0) < LKV));
-async function enrich(M, fetchFn, budget) {
+// Other links are looked up once (lk). YouTube can be asked from anywhere; TikTok, Reddit, Instagram,
+// Threads and web pages only from the PC extension (pages = true), as those sites don't answer web apps.
+const ANYWHERE = new Set(['yt']);
+const needsLookup = (p, pages) => !!p && (kindOf(p.id) !== 'x' ? !p.lk && (!!pages || ANYWHERE.has(kindOf(p.id))) : ((!p.lk && !p.name && !p.text) || (!p.av && (+p.lkv || 0) < LKV)));
+async function enrich(M, fetchFn, budget, pages) {
   let n = 0;
   for (const id of Object.keys(M.idx)) {
     if (n >= budget) break;
     const p = M.posts[id];
-    if (!needsLookup(p)) continue;
+    if (!needsLookup(p, pages)) continue;
     n++;
-    const d = await lookup(id, fetchFn);
+    const d = kindOf(id) === 'x' ? await lookup(id, fetchFn) : await lookupLink(id, p, fetchFn);
     if (d === undefined) break;   // offline: try the rest later
     if (d === 'odd') {
       // Counted only in memory, so a passing hiccup doesn't change anything; a post that keeps
@@ -256,10 +321,102 @@ async function enrich(M, fetchFn, budget) {
       if (tries >= 4) M.posts[id] = { ...p, lk: Date.now(), lkv: LKV };
       continue;
     }
-    M.posts[id] = d ? { ...mergeDetails(p, cleanPost(id, { ...d, saved: p.saved })), lk: Date.now(), lkv: LKV } : { ...p, lk: Date.now(), lkv: LKV };
-    if (d && !p.handle && d.handle) M.posts[id].url = postUrl(id, d.handle);
+    M.posts[id] = d ? { ...mergeDetails(p, cleanPost(id, { ...d, saved: p.saved, url: kindOf(id) === 'x' ? d.url : p.url })), lk: Date.now(), lkv: LKV } : { ...p, lk: Date.now(), lkv: LKV };
+    if (d && !p.handle && d.handle && kindOf(id) === 'x') M.posts[id].url = postUrl(id, d.handle);
   }
   return n;
+}
+
+// ---------- other links ----------
+// Same answers as lookup(): details, null (gone or private), undefined (offline), 'odd'.
+// Sent without your logins, except to Instagram and Threads (login: true), which show nothing to a stranger.
+async function getUrl(fetchFn, u, json, login) {
+  let r;
+  try { r = await fetchFn(u, { headers: { Accept: json ? 'application/json' : 'text/html' }, credentials: login ? 'include' : 'omit' }); } catch { return undefined; }
+  if (r.status === 404 || r.status === 410 || r.status === 401 || r.status === 400) return null;
+  if (!r.ok) return 'odd';
+  try {
+    if (json) return await r.json();
+    const t = await r.text();
+    return t.slice(0, 400000);
+  } catch { return 'odd'; }
+}
+const ent = s => String(s || '').replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos|#39);/gi, (m, e) => {
+  e = e.toLowerCase();
+  if (e[0] === '#') { const n = e[1] === 'x' ? parseInt(e.slice(2), 16) : +e.slice(1); try { return String.fromCodePoint(n); } catch { return ''; } }
+  return { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }[e] || "'";
+});
+// The title, description, picture and site name a page gives for link previews (Open Graph tags).
+function pageInfo(html, base) {
+  const head = html.slice(0, 300000);
+  const meta = k => {
+    for (const m of head.matchAll(/<meta\b[^>]*>/gi)) {
+      const tag = m[0], key = /(?:property|name)\s*=\s*["']([^"']+)["']/i.exec(tag);
+      if (key && key[1].toLowerCase() === k) { const c = /content\s*=\s*("([^"]*)"|'([^']*)')/i.exec(tag); if (c) return ent(c[2] != null ? c[2] : c[3]).trim(); }
+    }
+    return '';
+  };
+  const abs = u => { if (!u) return ''; try { const x = new URL(u, base); return x.protocol === 'https:' ? x.href : ''; } catch { return ''; } };
+  const tt = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(head);
+  return {
+    title: str(meta('og:title') || meta('twitter:title') || (tt ? ent(tt[1]).replace(/\s+/g, ' ').trim() : ''), 300),
+    text: str(meta('og:description') || meta('description') || meta('twitter:description'), 2000),
+    thumb: abs(meta('og:image') || meta('og:image:url') || meta('twitter:image')),
+    site: str(meta('og:site_name'), 80),
+    time: str(meta('article:published_time'), 40),
+    video: /^video/i.test(meta('og:type'))
+  };
+}
+async function lookupLink(id, p, fetchFn) {
+  const kind = kindOf(id), key = id.slice(id.indexOf(':') + 1);
+  if (kind === 'yt') {
+    const j = await getUrl(fetchFn, 'https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + key), true);
+    if (!j || typeof j !== 'object') return j;
+    return { title: str(j.title, 300), name: str(j.author_name, 80), site: 'YouTube', thumb: `https://i.ytimg.com/vi/${key}/hqdefault.jpg`, w: 480, h: 360, video: true };
+  }
+  if (kind === 'tt') {
+    // TikTok's page carries the post's details as JSON (its embed service no longer does).
+    const html = await getUrl(fetchFn, p.url || '', false);
+    if (typeof html !== 'string') return html;
+    let s = null;
+    try {
+      const m = html.match(/id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>([\s\S]*?)<\/script>/);
+      const d = m && JSON.parse(m[1]), v = d && d.__DEFAULT_SCOPE__ && d.__DEFAULT_SCOPE__['webapp.video-detail'];
+      s = v && v.itemInfo && v.itemInfo.itemStruct;
+    } catch {}
+    if (!s) return /video-detail|statusCode/.test(html) ? null : 'odd';
+    const a = s.author || {}, vid = s.video || {};
+    const out = { text: str(s.desc, MAX_TEXT), name: str(a.nickname, 80), handle: /^[\w.]{1,40}$/.test(a.uniqueId || '') ? a.uniqueId : '',
+      time: +s.createTime > 0 ? new Date(s.createTime * 1000).toISOString() : '', thumb: webUrl(vid.cover || vid.originCover), video: !s.imagePost, site: 'TikTok' };
+    if (+vid.width > 0 && +vid.height > 0) { out.w = +vid.width; out.h = +vid.height; }
+    if (/^https:\/\//.test(a.avatarThumb || '')) out.av = webUrl(a.avatarThumb);
+    return out;
+  }
+  if (kind === 'rd') {
+    const j = await getUrl(fetchFn, `https://www.reddit.com/comments/${key}.json?raw_json=1&limit=1`, true);
+    if (j === 'odd' || (j && !Array.isArray(j))) {
+      // Refused (Reddit sometimes blocks this): its embed service still gives the title.
+      const e = await getUrl(fetchFn, 'https://www.reddit.com/oembed?url=' + encodeURIComponent(p.url || `https://www.reddit.com/comments/${key}/`), true);
+      if (!e || typeof e !== 'object') return e;
+      return { title: str(ent(e.title), 300), name: e.author_name ? str('u/' + e.author_name, 80) : '', site: 'Reddit' };
+    }
+    if (!j || typeof j !== 'object') return j;
+    const d = j[0] && j[0].data && j[0].data.children && j[0].data.children[0] && j[0].data.children[0].data;
+    if (!d) return 'odd';
+    const img = d.preview && d.preview.images && d.preview.images[0] && d.preview.images[0].source;
+    const out = { title: str(d.title, 300), text: str(d.selftext, MAX_TEXT), name: d.author ? 'u/' + d.author : '', handle: d.subreddit || '', site: 'Reddit',
+      time: d.created_utc ? new Date(d.created_utc * 1000).toISOString() : '', video: !!d.is_video,
+      thumb: img ? webUrl(ent(img.url)) : /^https:/.test(d.thumbnail || '') ? webUrl(d.thumbnail) : '' };
+    if (img && img.width > 0 && img.height > 0) { out.w = img.width; out.h = img.height; }
+    return out;
+  }
+  // Instagram, Threads, any web page: the page's own preview tags.
+  if (!webUrl(p.url)) return null;
+  const html = await getUrl(fetchFn, p.url, false, kind === 'ig' || kind === 'th');
+  if (typeof html !== 'string') return html;
+  const i = pageInfo(html, p.url);
+  if (kind === 'ig' || kind === 'th') { i.site = kind === 'ig' ? 'Instagram' : 'Threads'; }
+  return i;
 }
 
 // ---------- GitHub ----------
@@ -299,6 +456,13 @@ function describe(e) {
   return "Couldn't sync just now. It will try again.";
 }
 
+// links.json: the folders, and only the links that aren't X posts.
+function linksOnly(M) {
+  const b = toBackup(M);
+  for (const id of Object.keys(b.idx)) if (kindOf(id) === 'x') { delete b.idx[id]; delete b.posts[id]; }
+  return b;
+}
+
 // ---------- the sync ----------
 // The adapter connects this engine to one app's storage:
 //   loadCfg() / saveCfg(cfg)    cfg = {repo, token, branch, previews}
@@ -316,9 +480,9 @@ async function syncNow(ad, opts = {}) {
     if (!previews) return { state: 'off' };
     for (let attempt = 0; attempt < 3; attempt++) {
       const L = await ad.read();
-      if (!Object.keys(L.idx).some(id => needsLookup(L.posts[id]))) break;
+      if (!Object.keys(L.idx).some(id => needsLookup(L.posts[id], opts.pages))) break;
       const M = JSON.parse(JSON.stringify(L));
-      await enrich(M, fetchFn, budget);
+      await enrich(M, fetchFn, budget, opts.pages);
       if (fp(M) === fp(L) || await ad.write(M, L)) break;
     }
     return { state: 'off' };
@@ -353,7 +517,7 @@ async function syncNow(ad, opts = {}) {
       try { await call(`/git/commits/${base.commit}`); }
       catch (e) { if (e.status === 404 || e.status === 422) base = null; else throw e; }
     }
-    const pending = previews && Object.keys(L.idx).some(id => needsLookup(L.posts[id]));
+    const pending = previews && Object.keys(L.idx).some(id => needsLookup(L.posts[id], opts.pages));
     if (base && base.commit === commit && base.lv === LV && fpSnap(base) === fp(L) && !pending) {
       return { state: 'ok', at: Date.now(), posts: Object.keys(L.idx).length, folders: Object.keys(L.folders).length, inbox: 0 };
     }
@@ -362,12 +526,27 @@ async function syncNow(ad, opts = {}) {
     const files = Array.isArray(tree.tree) ? tree.tree : [];
     const dataE = files.find(x => x.path === DATA && x.type === 'blob');
     const listE = files.find(x => x.path === LIST && x.type === 'blob');
+    const linksE = files.find(x => x.path === LINKS && x.type === 'blob');
     const inboxAll = files.filter(x => x.type === 'blob' && x.path.startsWith(INBOX));
     const inboxE = inboxAll.slice(0, 50), more = inboxAll.length > 50;
     let R = empty(), parsed = null;
     if (dataE) {
       try { parsed = JSON.parse(await call(`/git/blobs/${dataE.sha}`, {}, true)); } catch (e) { if (e.status != null) throw e; }
       R = fromBackup(parsed);
+    }
+    let linksOk = !linksE, dropped = false;
+    if (linksE) {
+      // What an older version dropped from data.json is still here (with its folders, if they're gone too).
+      let lj = null;
+      try { lj = JSON.parse(await call(`/git/blobs/${linksE.sha}`, {}, true)); } catch (e) { if (e.status != null) throw e; }
+      const X = fromBackup(lj);
+      linksOk = !!lj && Array.isArray(lj.folders);
+      for (const id of Object.keys(X.idx)) {
+        if (own(R.idx, id)) continue;
+        for (const f of X.idx[id]) if (!own(R.folders, f)) R.folders[f] = X.folders[f];
+        R.idx[id] = X.idx[id]; R.posts[id] = X.posts[id];
+        dropped = true;   // data.json lacks it: write it back
+      }
     }
     // If data.json is missing or damaged, its emptiness doesn't mean "everything was deleted":
     // combine without the last-sync snapshot, so nothing on this device is removed.
@@ -379,15 +558,17 @@ async function syncNow(ad, opts = {}) {
       catch (err) { if (err.status !== 404) throw err; }
     }
     applyInbox(M, items, Date.now());
-    if (previews) await enrich(M, fetchFn, budget);
+    if (previews) await enrich(M, fetchFn, budget, opts.pages);
 
     let head = commit;
-    if (fp(M) !== fp(R) || inboxE.length || !valid || !listE || !(base && base.lv === LV)) {   // folders.txt too: a new repository starts with data.json only
+    const others = Object.keys(M.idx).some(id => kindOf(id) !== 'x');
+    if (fp(M) !== fp(R) || inboxE.length || !valid || !listE || !linksOk || dropped || (others && !linksE) || !(base && base.lv === LV)) {   // folders.txt too: a new repository starts with data.json only
       const blob = await call('/git/blobs', { method: 'POST', body: JSON.stringify({ content: JSON.stringify(toBackup(M)), encoding: 'utf-8' }) });
       const list = await call('/git/blobs', { method: 'POST', body: JSON.stringify({ content: listText(M), encoding: 'utf-8' }) });
       const entries = [
         { path: DATA, mode: '100644', type: 'blob', sha: blob.sha },
         { path: LIST, mode: '100644', type: 'blob', sha: list.sha },
+        { path: LINKS, mode: '100644', type: 'blob', sha: (await call('/git/blobs', { method: 'POST', body: JSON.stringify({ content: JSON.stringify(linksOnly(M)), encoding: 'utf-8' }) })).sha },
         ...inboxE.map(e => ({ path: e.path, mode: '100644', type: 'blob', sha: null }))
       ];
       const t = await call('/git/trees', { method: 'POST', body: JSON.stringify({ base_tree: tree.sha, tree: entries }) });
@@ -428,7 +609,7 @@ function sync(ad, opts) {
   return running;
 }
 
-const PF = { RX, MAX_TEXT, NEW_FOLDER, NEW_NAME, empty, cleanPost, fromBackup, toBackup, listText, snap, fp, merge, mergeDetails, parseInbox, applyInbox, lookup, needsLookup, enrich, describe, validRepo, validKey, cleanKey, sync, syncNow, newId };
+const PF = { RX, KINDS, kindOf, isId, parseLink, pageInfo, lookupLink, MAX_TEXT, NEW_FOLDER, NEW_NAME, empty, cleanPost, fromBackup, toBackup, listText, snap, fp, merge, mergeDetails, parseInbox, applyInbox, lookup, needsLookup, enrich, describe, validRepo, validKey, cleanKey, sync, syncNow, newId };
 if (typeof module === 'object' && module.exports) module.exports = PF;
 else root.PF = PF;
 })(typeof self !== 'undefined' ? self : globalThis);
