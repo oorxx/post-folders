@@ -94,6 +94,13 @@ function parseLink(text) {
 const postUrl = (id, handle) => handle ? `https://x.com/${handle}/status/${id}` : `https://x.com/i/web/status/${id}`;
 
 // Clean one post's details (from a file, another device or a look-up).
+const STAT_KEYS = ['v', 'l', 'r', 'c', 's', 'q'];
+function cleanStats(st) {
+  if (!st || typeof st !== 'object') return null;
+  const o = {};
+  for (const k of STAT_KEYS) { if (st[k] == null || st[k] === '') continue; const n = Number(st[k]); if (Number.isFinite(n) && n >= 0 && n < 1e13) o[k] = Math.round(n); }
+  return Object.keys(o).length ? o : null;
+}
 function cleanPost(id, p) {
   p = p && typeof p === 'object' ? p : {};
   const x = kindOf(id) === 'x';
@@ -115,6 +122,9 @@ function cleanPost(id, p) {
   // Seen: when you marked it (a positive time), or when you unmarked it (the same, negative).
   // The latest change wins when two devices disagree.
   if (Number.isFinite(+p.seen) && +p.seen !== 0) out.seen = Math.round(+p.seen);
+  // Counts (views, likes, reposts, comments, saves, quotes) and when they were read.
+  const st = cleanStats(p.st);
+  if (st && +p.sa > 0) { out.st = st; out.sa = Math.round(+p.sa); }
   return out;
 }
 
@@ -150,7 +160,7 @@ function toBackup(s) {
 const NEW_FOLDER = '＋ New Folder…', LV = 3;
 const NEW_NAME = 'New folder from X';
 // Posts looked up since profile pictures were added carry lkv: LKV (see needsLookup).
-const LKV = 2;
+const LKV = 3;   // 3: counts (likes, views…) were added
 const isNewLine = s => /^[+＋]\s*new folder/i.test(s);
 const listText = s => NEW_FOLDER + '\n' + [...new Set(Object.values(s.folders).map(f => String(f.name).replace(/[\r\n]+/g, ' ').trim()))]
   .filter(n => n && !isNewLine(n)).sort((a, b) => a.localeCompare(b)).map(n => n + '\n').join('');
@@ -159,7 +169,7 @@ const listText = s => NEW_FOLDER + '\n' + [...new Set(Object.values(s.folders).m
 const dh = p => p ? [String(p.text || '').length, p.name || '', p.handle || '', p.time || '', p.thumb || '', p.partial ? 1 : 0, p.video ? 1 : 0, p.lk ? 1 : 0, p.w || 0,
   // Whether there's a profile picture, and whether it was looked up under the current rules: flags, not
   // the link itself, so two devices holding different links to the same picture don't keep swapping them.
-  p.av ? 1 : 0, (+p.lkv || 0) >= LKV ? 1 : 0, +p.seen || 0, p.title || '', p.site || ''].join('|') : '';
+  p.av ? 1 : 0, (+p.lkv || 0) >= LKV ? 1 : 0, +p.seen || 0, p.title || '', p.site || '', +p.sa || 0].join('|') : '';
 function snap(s) {
   const f = {}, p = {};
   for (const id of Object.keys(s.folders)) f[id] = s.folders[id].name;
@@ -187,6 +197,7 @@ function mergeDetails(a, b) {
   if (bt.length > at.length) { m.text = bt; m.partial = !!b.partial; }
   else if (bt.length === at.length && a.partial && !b.partial) m.partial = false;
   if (a.saved && b.saved) m.saved = Math.min(a.saved, b.saved);
+  if ((+b.sa || 0) > (+a.sa || 0) && b.st) { m.st = b.st; m.sa = b.sa; } else if (a.st) { m.st = a.st; m.sa = a.sa; } else { delete m.st; delete m.sa; }
   const as = +a.seen || 0, bs = +b.seen || 0;
   if (as || bs) m.seen = Math.abs(bs) > Math.abs(as) ? bs : as;
   return m;
@@ -297,7 +308,8 @@ async function lookup(id, fetchFn) {
     text: str(t.text, MAX_TEXT), partial: false,
     time: t.created_timestamp ? new Date(t.created_timestamp * 1000).toISOString() : '',
     thumb, video: media.some(x => x && (x.type === 'video' || x.type === 'gif')),
-    av: avUrl(t.author && t.author.avatar_url)
+    av: avUrl(t.author && t.author.avatar_url),
+    st: { v: t.views, l: t.likes, r: t.retweets, c: t.replies, s: t.bookmarks, q: t.quotes }
   };
   if (thumb && first.width > 0 && first.height > 0) { out.w = first.width; out.h = first.height; }
   return out;
@@ -308,7 +320,16 @@ const oddTries = new Map();
 // Other links are looked up once (lk). YouTube can be asked from anywhere; TikTok, Reddit, Instagram,
 // Threads and web pages only from the PC extension (pages = true), as those sites don't answer web apps.
 const ANYWHERE = new Set(['yt']);
-const needsLookup = (p, pages) => !!p && (kindOf(p.id) !== 'x' ? !p.lk && (!!pages || ANYWHERE.has(kindOf(p.id))) : ((!p.lk && !p.name && !p.text) || (!p.av && (+p.lkv || 0) < LKV)));
+// Counts: X anywhere; TikTok, Reddit and YouTube views from the PC. Read once for every post, then
+// again weekly for two months after it was saved, while they still change.
+const STATS = new Set(['x', 'tt', 'rd', 'yt']), DAY = 864e5;
+const wantsStats = (p, pages) => {
+  const k = kindOf(p.id);
+  if (!STATS.has(k) || (k !== 'x' && !pages)) return false;
+  if (!p.sa) return (+p.lkv || 0) < LKV;
+  return Date.now() - (+p.saved || 0) < 60 * DAY && Date.now() - Math.max(+p.sa || 0, +p.lk || 0) > 7 * DAY;
+};
+const needsLookup = (p, pages) => !!p && (wantsStats(p, pages) || (kindOf(p.id) !== 'x' ? !p.lk && (!!pages || ANYWHERE.has(kindOf(p.id))) : ((!p.lk && !p.name && !p.text) || (!p.av && (+p.lkv || 0) < LKV))));
 async function enrich(M, fetchFn, budget, pages) {
   let n = 0;
   for (const id of Object.keys(M.idx)) {
@@ -316,8 +337,9 @@ async function enrich(M, fetchFn, budget, pages) {
     const p = M.posts[id];
     if (!needsLookup(p, pages)) continue;
     n++;
-    const d = kindOf(id) === 'x' ? await lookup(id, fetchFn) : await lookupLink(id, p, fetchFn);
-    if (d === undefined) break;   // offline: try the rest later
+    const d = kindOf(id) === 'x' ? await lookup(id, fetchFn) : await lookupLink(id, p, fetchFn, pages);
+    if (d === undefined) break;
+    if (d && typeof d === 'object' && cleanStats(d.st)) d.sa = Date.now();   // offline: try the rest later
     if (d === 'odd') {
       // Counted only in memory, so a passing hiccup doesn't change anything; a post that keeps
       // getting odd answers is marked after 4 so it isn't looked up forever.
@@ -335,7 +357,7 @@ async function enrich(M, fetchFn, budget, pages) {
 // ---------- other links ----------
 // Same answers as lookup(): details, null (gone or private), undefined (offline), 'odd'.
 // Sent without your logins, except to Instagram and Threads (login: true), which show nothing to a stranger.
-async function getUrl(fetchFn, u, json, login) {
+async function getUrl(fetchFn, u, json, login, max = 400000) {
   let r;
   try { r = await fetchFn(u, { headers: { Accept: json ? 'application/json' : 'text/html' }, credentials: login ? 'include' : 'omit' }); } catch { return undefined; }
   if (r.status === 404 || r.status === 410 || r.status === 401 || r.status === 400) return null;
@@ -343,7 +365,7 @@ async function getUrl(fetchFn, u, json, login) {
   try {
     if (json) return await r.json();
     const t = await r.text();
-    return t.slice(0, 400000);
+    return t.slice(0, max);
   } catch { return 'odd'; }
 }
 const ent = s => String(s || '').replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos|#39);/gi, (m, e) => {
@@ -372,12 +394,20 @@ function pageInfo(html, base) {
     video: /^video/i.test(meta('og:type'))
   };
 }
-async function lookupLink(id, p, fetchFn) {
+async function lookupLink(id, p, fetchFn, pages) {
   const kind = kindOf(id), key = id.slice(id.indexOf(':') + 1);
   if (kind === 'yt') {
     const j = await getUrl(fetchFn, 'https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + key), true);
     if (!j || typeof j !== 'object') return j;
-    return { title: str(j.title, 300), name: str(j.author_name, 80), site: 'YouTube', thumb: `https://i.ytimg.com/vi/${key}/hqdefault.jpg`, w: 480, h: 360, video: true };
+    const out = { title: str(j.title, 300), name: str(j.author_name, 80), site: 'YouTube', thumb: `https://i.ytimg.com/vi/${key}/hqdefault.jpg`, w: 480, h: 360, video: true };
+    if (pages) {
+      // The video's page carries its view count (the PC can read it; the iPhone can't).
+      const html = await getUrl(fetchFn, 'https://www.youtube.com/watch?v=' + key, false, false, 3e6);
+      const v = typeof html === 'string' && /"videoDetails":\{[^]*?"viewCount":"(\d+)"/.exec(html.slice(0, 3e6));
+      const l = typeof html === 'string' && /"likeCount":"?(\d+)/.exec(html.slice(0, 3e6));
+      if (v) out.st = { v: +v[1], ...(l ? { l: +l[1] } : {}) };
+    }
+    return out;
   }
   if (kind === 'tt') {
     // TikTok's page carries the post's details as JSON (its embed service no longer does).
@@ -395,6 +425,8 @@ async function lookupLink(id, p, fetchFn) {
       time: +s.createTime > 0 ? new Date(s.createTime * 1000).toISOString() : '', thumb: webUrl(vid.cover || vid.originCover), video: !s.imagePost, site: 'TikTok' };
     if (+vid.width > 0 && +vid.height > 0) { out.w = +vid.width; out.h = +vid.height; }
     if (/^https:\/\//.test(a.avatarThumb || '')) out.av = webUrl(a.avatarThumb);
+    const n = { ...(s.stats || {}), ...(s.statsV2 || {}) };
+    out.st = { v: n.playCount, l: n.diggCount, r: n.shareCount, c: n.commentCount, s: n.collectCount };
     return out;
   }
   if (kind === 'rd') {
@@ -413,6 +445,7 @@ async function lookupLink(id, p, fetchFn) {
       time: d.created_utc ? new Date(d.created_utc * 1000).toISOString() : '', video: !!d.is_video,
       thumb: img ? webUrl(ent(img.url)) : /^https:/.test(d.thumbnail || '') ? webUrl(d.thumbnail) : '' };
     if (img && img.width > 0 && img.height > 0) { out.w = img.width; out.h = img.height; }
+    out.st = { l: d.score, c: d.num_comments };
     return out;
   }
   // Instagram, Threads, any web page: the page's own preview tags.

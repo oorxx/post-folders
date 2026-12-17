@@ -177,6 +177,7 @@ dialog h3{margin:0 0 14px;font-size:18px;font-weight:600}
 @media(min-width:860px){.tools{width:auto}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 /* Soft colour per action, so each is easy to tell apart at a glance */:root{--t-orange:light-dark(#b35c00,#ffb340);--t-orange-bg:light-dark(rgba(255,149,0,.13),rgba(255,159,10,.16));  --t-blue:light-dark(#0a6fc2,#6cc4ff);--t-blue-bg:light-dark(rgba(29,155,240,.11),rgba(29,155,240,.17));  --t-red:light-dark(#c4332b,#ff8a80);--t-red-bg:light-dark(rgba(255,59,48,.09),rgba(255,69,58,.13));  --t-green:light-dark(#1f7a3a,#7ee29b);--t-green-bg:light-dark(rgba(52,199,89,.12),rgba(48,209,88,.15));  --t-pink:light-dark(#b0306a,#ff8fbf);--t-pink-bg:light-dark(rgba(255,45,135,.1),rgba(255,55,140,.15));  --t-lilac:light-dark(#6a4bc4,#c3b1ff);--t-lilac-bg:light-dark(rgba(120,90,230,.1),rgba(150,120,255,.16))}.acts button[data-act=seen]{background:var(--t-orange-bg);color:var(--t-orange)}.acts button[data-act=seen][aria-pressed=true]{background:var(--t-orange);color:light-dark(#fff,#1c1200);font-weight:600}.acts button[data-act=pick]{background:var(--t-blue-bg);color:var(--t-blue)}.acts button[data-act=rm]{background:var(--t-red-bg);color:var(--t-red)}.acts button[data-act=copy]{background:var(--t-green-bg);color:var(--t-green)}.acts button[data-act=play]{background:var(--t-pink-bg);color:var(--t-pink)}.acts button[data-act]:hover{filter:brightness(1.12) saturate(1.1)}.tags span{background:var(--t-lilac-bg);color:var(--t-lilac)}/* Seen posts: an orange edge, and only slightly faded, so they stay readable */.post.seen{box-shadow:inset 3px 0 0 var(--t-orange)}.post.seen>*{opacity:.72}
+.stats{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0 2px;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}.stats b{font-weight:600;color:var(--ink)}.stats .s-l b{color:light-dark(#c4335a,#ff8fab)}.stats .s-v b{color:light-dark(#0a6fc2,#7cc8ff)}.stats .s-r b{color:light-dark(#1f7a3a,#7ee29b)}
 </style>
 </head>
 <body>
@@ -203,6 +204,8 @@ dialog h3{margin:0 0 14px;font-size:18px;font-weight:600}
         <option value="saved">Newest saved</option>
         <option value="old">Oldest saved</option>
         <option value="time">Newest posts</option>
+          <option value="views">Most viewed</option>
+          <option value="likes">Most liked</option>
       </select>
       <select id="from" aria-label="From">
         <option value="all">Everywhere</option><option value="x">X</option><option value="yt">YouTube</option><option value="rd">Reddit</option><option value="tt">TikTok</option><option value="ig">Instagram</option><option value="th">Threads</option><option value="w">Web pages</option>
@@ -696,6 +699,21 @@ const sorted = () => [...folders].sort((a, b) => String(a.name).localeCompare(St
 const valid = p => (p.folders || []).filter(f => folders.some(x => x.id === f));
 const newId = C.newId;
 
+// Counts under a post: views, likes and so on, as they were when last read.
+const nf = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 });
+const STAT_WORDS = { x: [['v', 'view'], ['l', 'like'], ['r', 'repost'], ['c', 'reply', 'replies'], ['q', 'quote'], ['s', 'bookmark']],
+  tt: [['v', 'view'], ['l', 'like'], ['c', 'comment'], ['s', 'save'], ['r', 'share']],
+  rd: [['l', 'point'], ['c', 'comment']], yt: [['v', 'view'], ['l', 'like']] };
+function statsLine(kind, p) {
+  const st = p.st, words = STAT_WORDS[kind];
+  if (!st || !words) return '';
+  const bits = words.filter(([k]) => Number.isFinite(st[k]) && (st[k] > 0 || k === 'l' || k === 'v'))
+    .map(([k, one, many]) => `<span class="s-${k}"><b>${nf.format(st[k])}</b> ${st[k] === 1 ? one : many || one + 's'}</span>`);
+  if (!bits.length) return '';
+  const when = p.sa ? new Date(p.sa).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+  return `<div class="stats" title="${when ? 'As of ' + when : ''}">${bits.join('')}</div>`;
+}
+const statOf = (p, k) => (p && p.st && +p.st[k]) || 0;
 function fmt(t) {
   if (!t) return '';
   const d = new Date(t), n = new Date();
@@ -717,7 +735,9 @@ function view() {
   const by = {
     saved: (a, b) => (b.saved || 0) - (a.saved || 0),
     old: (a, b) => (a.saved || 0) - (b.saved || 0),
-    time: (a, b) => String(b.time || '').localeCompare(String(a.time || ''))
+    time: (a, b) => String(b.time || '').localeCompare(String(a.time || '')),
+    views: (a, b) => statOf(b, 'v') - statOf(a, 'v') || (b.saved || 0) - (a.saved || 0),
+    likes: (a, b) => statOf(b, 'l') - statOf(a, 'l') || (b.saved || 0) - (a.saved || 0)
   }[sort];
   return l.sort(by);
 }
@@ -834,6 +854,7 @@ function card(p) {
       <div class="who">${isX ? '' : `<span class="kind k-${kind}">${KINDS[kind]}</span>`}<b>${esc(who)}</b>${p.handle && p.name ? `<span>${pre}${esc(p.handle)}</span>` : ''}${p.time ? `<span>${esc(fmt(p.time))}</span>` : ''}<span>Saved ${esc(fmt(p.saved))}</span></div>
       ${p.title ? `<p class="ttl">${esc(p.title)}</p>` : ''}
       ${textBlock(p)}
+      ${statsLine(kind, p)}
       ${big}
       ${others.length ? `<div class="tags">${others.map(f => `<span>${esc(fname(f))}</span>`).join('')}</div>` : ''}
       <div class="acts">
@@ -1031,7 +1052,7 @@ $('#ddel').addEventListener('click', async () => {
 });
 
 // ---------- backups (same format as the PC extension) ----------
-const dsig = p => [p.handle, p.name, p.time, p.thumb, p.av, p.w, p.h, p.video ? 1 : 0, p.lk ? 1 : 0, p.partial ? 1 : 0, String(p.text || '').length, +p.seen || 0].join('|');
+const dsig = p => [p.handle, p.name, p.time, p.thumb, p.av, p.w, p.h, p.video ? 1 : 0, p.lk ? 1 : 0, p.partial ? 1 : 0, String(p.text || '').length, +p.seen || 0, +p.sa || 0].join('|');
 $('#import').addEventListener('change', async e => {
   const file = e.target.files[0];
   e.target.value = '';
