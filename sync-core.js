@@ -54,12 +54,16 @@ function normUrl(u) {
 // Find the first link in a piece of text and say what it is: {id, url, handle?} or null.
 function parseLink(text) {
   const s = String(text || '');
-  const x = s.match(RX);
-  if (x) return { id: x[2], handle: x[1] || '', url: postUrl(x[2], x[1] || '') };
+  // The first link in the text is the one saved (an X link later on doesn't win).
   const m = s.match(/https?:\/\/[^\s"'<>]+/i);
+  const x = (m ? m[0] : s).match(RX);
+  if (x) return { id: x[2], handle: x[1] || '', url: postUrl(x[2], x[1] || '') };
   if (!m) return null;
+  // Drop punctuation stuck to the end, but keep a ")" that closes a "(" in the link, as in Mercury_(planet).
+  let raw = m[0].replace(/[.,!?;:]+$/, '');
+  while (raw.endsWith(')') && raw.split(')').length > raw.split('(').length) raw = raw.slice(0, -1).replace(/[.,!?;:]+$/, '');
   let u;
-  try { u = new URL(m[0].replace(/[).,!?;:]+$/, '')); } catch { return null; }
+  try { u = new URL(raw); } catch { return null; }
   const h = u.hostname.toLowerCase().replace(/^(?:www|m|mobile|music|old|new)\./, ''), p = u.pathname;
   let k;
   if (h === 'youtube.com' || h === 'youtube-nocookie.com') {
@@ -72,6 +76,7 @@ function parseLink(text) {
   if (/(?:^|\.)reddit\.com$/.test(h) && (k = /^\/r\/(\w{1,30})\/comments\/([a-z0-9]{1,12})(?:\/([^/?#]*))?/i.exec(p)))
     return { id: 'rd:' + k[2].toLowerCase(), handle: k[1], url: `https://www.reddit.com/r/${k[1]}/comments/${k[2].toLowerCase()}/${k[3] ? k[3] + '/' : ''}` };
   if (/(?:^|\.)reddit\.com$/.test(h) && (k = /^\/comments\/([a-z0-9]{1,12})/i.exec(p))) return { id: 'rd:' + k[1].toLowerCase(), url: `https://www.reddit.com/comments/${k[1].toLowerCase()}/` };
+  if (/(?:^|\.)reddit\.com$/.test(h) && (k = /^\/gallery\/([a-z0-9]{1,12})/i.exec(p))) return { id: 'rd:' + k[1].toLowerCase(), url: `https://www.reddit.com/comments/${k[1].toLowerCase()}/` };
   if (h === 'redd.it' && (k = /^\/([a-z0-9]{1,12})\/?$/i.exec(p))) return { id: 'rd:' + k[1].toLowerCase(), url: `https://www.reddit.com/comments/${k[1].toLowerCase()}/` };
   if (/(?:^|\.)tiktok\.com$/.test(h)) {
     if ((k = /^\/@([\w.]{1,40})\/(?:video|photo)\/(\d{5,25})/.exec(p))) return { id: 'tt:' + k[2], handle: k[1], url: `https://www.tiktok.com/@${k[1]}/video/${k[2]}` };

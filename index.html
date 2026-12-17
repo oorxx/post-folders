@@ -99,7 +99,7 @@ a.media{cursor:pointer}
 @media (max-width:700px){.media{width:calc(100% + 52px);max-width:none;margin-left:-52px}}
 .play{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:rgba(0,0,0,.4);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.75),0 6px 20px rgba(0,0,0,.25)}
 .play::after{content:"";position:absolute;left:26px;top:20px;border-style:solid;border-width:12px 0 12px 19px;border-color:transparent transparent transparent #fff}
-.post.seen>*{opacity:.5}.kind{font-size:11px;font-weight:700;padding:1px 7px;border-radius:9999px;background:var(--fill)}.k-yt{background:#ff0033;color:#fff}.k-rd{background:#ff4500;color:#fff}.k-tt,.k-th{background:#111;color:#fff;box-shadow:inset 0 0 0 1px #444}.k-ig{background:#d6249f;color:#fff}.k-w{background:var(--blue);color:#fff}.ttl{font-weight:700;margin:4px 0 2px;line-height:1.3}.seenb[aria-pressed="true"]{color:var(--blue);font-weight:600}
+.kind{font-size:11px;font-weight:700;padding:1px 7px;border-radius:9999px;background:var(--fill)}.k-yt{background:#ff0033;color:#fff}.k-rd{background:#ff4500;color:#fff}.k-tt,.k-th{background:#111;color:#fff;box-shadow:inset 0 0 0 1px #444}.k-ig{background:#d6249f;color:#fff}.k-w{background:var(--blue);color:#fff}.ttl{font-weight:700;margin:4px 0 2px;line-height:1.3}.seenb[aria-pressed="true"]{color:var(--blue);font-weight:600}
 .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}
 .acts a{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:9999px;background:var(--blue);color:#fff;font-weight:600;text-decoration:none;font-size:15px}
 .acts a:hover{background:var(--blueH)}
@@ -176,6 +176,7 @@ dialog h3{margin:0 0 14px;font-size:18px;font-weight:600}
 #toast button{min-height:34px;font-size:15px}
 @media(min-width:860px){.tools{width:auto}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* Soft colour per action, so each is easy to tell apart at a glance */:root{--t-orange:light-dark(#b35c00,#ffb340);--t-orange-bg:light-dark(rgba(255,149,0,.13),rgba(255,159,10,.16));  --t-blue:light-dark(#0a6fc2,#6cc4ff);--t-blue-bg:light-dark(rgba(29,155,240,.11),rgba(29,155,240,.17));  --t-red:light-dark(#c4332b,#ff8a80);--t-red-bg:light-dark(rgba(255,59,48,.09),rgba(255,69,58,.13));  --t-green:light-dark(#1f7a3a,#7ee29b);--t-green-bg:light-dark(rgba(52,199,89,.12),rgba(48,209,88,.15));  --t-pink:light-dark(#b0306a,#ff8fbf);--t-pink-bg:light-dark(rgba(255,45,135,.1),rgba(255,55,140,.15));  --t-lilac:light-dark(#6a4bc4,#c3b1ff);--t-lilac-bg:light-dark(rgba(120,90,230,.1),rgba(150,120,255,.16))}.acts button[data-act=seen]{background:var(--t-orange-bg);color:var(--t-orange)}.acts button[data-act=seen][aria-pressed=true]{background:var(--t-orange);color:light-dark(#fff,#1c1200);font-weight:600}.acts button[data-act=pick]{background:var(--t-blue-bg);color:var(--t-blue)}.acts button[data-act=rm]{background:var(--t-red-bg);color:var(--t-red)}.acts button[data-act=copy]{background:var(--t-green-bg);color:var(--t-green)}.acts button[data-act=play]{background:var(--t-pink-bg);color:var(--t-pink)}.acts button[data-act]:hover{filter:brightness(1.12) saturate(1.1)}.tags span{background:var(--t-lilac-bg);color:var(--t-lilac)}/* Seen posts: an orange edge, and only slightly faded, so they stay readable */.post.seen{box-shadow:inset 3px 0 0 var(--t-orange)}.post.seen>*{opacity:.72}
 </style>
 </head>
 <body>
@@ -227,7 +228,7 @@ dialog h3{margin:0 0 14px;font-size:18px;font-weight:600}
     <form id="sform" autocomplete="off">
       <label class="fld">Repository<input id="srepo" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="yourname/post-folders"></label>
       <label class="fld">Access key<input id="ghkey" name="ghkey" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-1p-ignore data-lpignore="true" placeholder="Paste your access key"></label>
-      <label class="chk"><input id="sprev" type="checkbox" checked>Show previews for posts saved from a link (looks them up on FxTwitter)</label>
+      <label class="chk"><input id="sprev" type="checkbox" checked>Show previews for posts saved from a link (asks FxTwitter or YouTube; other sites are filled in by your PC)</label>
       <div class="brow">
         <button type="submit" id="ssave">Save</button>
         <button type="button" id="snow" class="ghost" hidden>Sync now</button>
@@ -1061,7 +1062,7 @@ $('#import').addEventListener('change', async e => {
   let added = 0;
   for (const id of Object.keys(b.idx)) {
     const src = b.posts[id];
-    if (!/^\d+$/.test(id) || !Array.isArray(b.idx[id]) || !isObj(src)) continue;
+    if (!(C.isId ? C.isId(id) : /^\d+$/.test(id)) || !Array.isArray(b.idx[id]) || !isObj(src)) continue;
     const fs = [...new Set(b.idx[id].map(f => map[String(f)]).filter(Boolean))];
     if (!fs.length) continue;
     const old = posts[id];
