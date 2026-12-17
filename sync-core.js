@@ -75,9 +75,11 @@ function toBackup(s) {
   for (const id of Object.keys(s.idx).sort()) { idx[id] = s.idx[id]; posts[id] = s.posts[id]; }
   return { app: 'post-folders', version: 1, folders, idx, posts };
 }
-// The first line lets the Share shortcut make a folder: picking it asks for a name. LV changes whenever
-// this format does, so every repository's folders.txt is rewritten once after an update.
-const NEW_FOLDER = '＋ New folder…', LV = 2;
+// The first line lets the Share shortcut make a folder. The shortcut asks for its name and sends it as
+// one more line; with no name typed, the post goes into "New folder from X", which the apps then ask
+// you to name. LV changes whenever this format does, so every folders.txt is rewritten once.
+const NEW_FOLDER = '＋ New Folder…', LV = 3;
+const NEW_NAME = 'New folder from X';
 // Posts looked up since profile pictures were added carry lkv: LKV (see needsLookup).
 const LKV = 2;
 const isNewLine = s => /^[+＋]\s*new folder/i.test(s);
@@ -174,12 +176,24 @@ function parseInbox(text) {
   const m = text.match(RX);
   if (!m) return null;
   const names = text.split(/\r?\n/).map(s => s.trim()).filter(s => s && !isNewLine(s) && !/^https?:\/\//i.test(s) && !RX.test(s));
-  return { id: m[2], handle: m[1] || '', names: names.map(n => n.slice(0, 40)) };
+  const nf = text.split(/\r?\n/).some(s => isNewLine(s.trim()));
+  return { id: m[2], handle: m[1] || '', names: names.map(n => n.slice(0, 40)), nf };
 }
 function applyInbox(M, items, now) {
   for (const it of items) {
     const fids = [];
-    for (const name of it.names.length ? it.names : ['Inbox']) {
+    // A name that isn't one of your folders yet is the one typed in the shortcut: that's the new folder.
+    // Without one, a fresh "New folder from X" (named so the apps can spot it and ask for a name).
+    const typed = it.names.some(n => !Object.values(M.folders).some(x => String(x.name).toLowerCase() === n.toLowerCase()));
+    if (it.nf && !typed) {
+      const taken = new Set(Object.values(M.folders).map(x => String(x.name).toLowerCase()));
+      let name = NEW_NAME;
+      for (let n = 2; taken.has(name.toLowerCase()); n++) name = NEW_NAME + ' ' + n;
+      const f = { id: newId(), name, created: now };
+      M.folders[f.id] = f;
+      fids.push(f.id);
+    }
+    for (const name of it.names.length || it.nf ? it.names : ['Inbox']) {
       let f = Object.values(M.folders).find(x => String(x.name).toLowerCase() === name.toLowerCase());
       if (!f) { f = { id: newId(), name, created: now }; M.folders[f.id] = f; }
       fids.push(f.id);
@@ -409,7 +423,7 @@ function sync(ad, opts) {
   return running;
 }
 
-const PF = { RX, MAX_TEXT, NEW_FOLDER, empty, cleanPost, fromBackup, toBackup, listText, snap, fp, merge, mergeDetails, parseInbox, applyInbox, lookup, needsLookup, enrich, describe, validRepo, validKey, cleanKey, sync, syncNow, newId };
+const PF = { RX, MAX_TEXT, NEW_FOLDER, NEW_NAME, empty, cleanPost, fromBackup, toBackup, listText, snap, fp, merge, mergeDetails, parseInbox, applyInbox, lookup, needsLookup, enrich, describe, validRepo, validKey, cleanKey, sync, syncNow, newId };
 if (typeof module === 'object' && module.exports) module.exports = PF;
 else root.PF = PF;
 })(typeof self !== 'undefined' ? self : globalThis);

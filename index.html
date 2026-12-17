@@ -111,6 +111,9 @@ a.media{cursor:pointer}
 .pickm input{width:20px;height:20px;accent-color:var(--blue)}
 @keyframes pop{from{opacity:0;transform:translateY(-4px) scale(.97)}}
 .empty{padding:36px 20px;text-align:center;color:var(--mute)}
+.namef{display:grid;gap:8px;margin:0 0 14px}.namef[hidden]{display:none}
+.nfrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 12px 12px 16px;border-radius:16px;background:var(--card);border:.5px solid var(--hair)}
+.nfrow button{flex:none}
 .empty b{display:block;color:var(--ink);font-size:20px;font-weight:600;margin-bottom:6px}
 #more{display:block;margin:16px auto 0}
 #more[hidden]{display:none}
@@ -202,6 +205,7 @@ dialog h3{margin:0 0 14px;font-size:18px;font-weight:600}
       <button type="button" id="editf" class="ghost" hidden>Rename or delete</button>
     </div>
   </div>
+  <div id="namef" class="namef" hidden></div>
   <p id="msg" role="status"></p>
   <div id="list"><div class="empty"><b>Loading your folders</b>One moment.</div></div>
   <button type="button" id="more" class="ghost" hidden>Show more</button>
@@ -268,6 +272,7 @@ const RX = /https?:\/\/(?:www\.|mobile\.)?(?:x|twitter|fxtwitter|vxtwitter|fixup
 // offline), everything on this device still works; only sync and previews wait for the next online start.
 const core = typeof PF === 'object' && PF && ['sync', 'needsLookup', 'fp', 'cleanPost', 'mergeDetails', 'newId', 'validRepo', 'cleanKey', 'validKey']
   .every(k => typeof PF[k] === 'function') ? PF : null;
+const NEWF = /^New folder from X( \d+)?$/;
 const noAv = new Set();   // posts whose profile picture wouldn't load: shown with the letter
 const NO_CORE = 'Sync is unavailable until the app can reload while online.';
 // Small stand-ins for what the local features need when the engine is missing.
@@ -610,14 +615,14 @@ function guide() {
 <li>Add <b>Get Contents of URL</b> with this address, leaving Method on <b>GET</b>:${row('Folder list address', base + 'folders.txt')}Open <b>Show More</b> and add two headers. The first is named <b>Authorization</b>. Its value is this, followed by your access key:${row('Authorization (then paste your key)', 'Bearer ')}The second is named <b>Accept</b>, with this value:${row('Accept', 'application/vnd.github.raw')}</li>
 <li>Add <b>Split Text</b>, set to <b>New Lines</b>.</li>
 <li>Add <b>Choose from List</b> and turn on <b>Select Multiple</b>.</li>
-<li>Add <b>If</b> for the <b>Selected Item</b> (called Chosen Item on some iPhones), set to <b>contains</b> this:${row('If contains', 'New folder')}Inside the If, add <b>Ask for Input</b> (Text) with the question <b>Folder name</b>. Leave Otherwise empty.</li>
+<li>Add <b>If</b> for the <b>Selected Item</b> (called Chosen Item on some iPhones), set to <b>contains</b> this:${row('If contains', 'New Folder')}Inside the If, add <b>Ask for Input</b> (Text) with the question <b>Folder name</b>. Leave Otherwise empty.</li>
 <li>Add <b>Text</b> after End If, with three lines: the <b>Shortcut Input</b>, then the <b>Selected Item</b>, then the <b>If Result</b>.</li>
 <li>Add <b>Base64 Encode</b> for that Text, with Line Breaks set to <b>None</b>.</li>
 <li>Add <b>Format Date</b> for the <b>Current Date</b>, with Date Format set to Custom and this format:${row('Custom format', 'yyyyMMdd-HHmmss-SSS')}</li>
 <li>Add another <b>Get Contents of URL</b>. Its address is this, then the <b>Formatted Date</b>, then <b>.txt</b>:${row('Save address start', base + 'inbox/')}Set Method to <b>PUT</b> and add the same <b>Authorization</b> header as in step 2. Set Request Body to <b>JSON</b> with two Text fields: <b>message</b> set to this:${row('message', 'save')}and <b>content</b> set to the <b>Base64 Encoded</b> result.</li>
 <li>Add <b>Show Notification</b> with the text <b>Saved</b>.</li>
 </ol>
-<p>Your access key stays inside the shortcut on your iPhone. Each saved post waits in the repository until the next sync puts it in its folders: the post link, plus the folders you ticked. Pick <b>＋ New folder…</b> at the top of the list to type a new folder's name. A post with no folder ticked goes to Inbox.</p>`;
+<p>Your access key stays inside the shortcut on your iPhone. Each saved post waits in the repository until the next sync puts it in its folders: the post link, plus the folders you ticked. Pick <b>＋ New Folder…</b> at the top of the list to type a new folder's name. If you leave the name empty, the post goes into a new folder this app asks you to name later. A post with no folder ticked goes to Inbox.</p>`;
 }
 $('#guide').addEventListener('click', async e => {
   const b = e.target.closest('[data-copy]');
@@ -704,6 +709,10 @@ function render() {
     counts.all++;
     for (const f of v) counts[f] = (counts[f] || 0) + 1;
   }
+  // Folders made from the Share shortcut ("New folder from X"): ask for a name.
+  const fresh = fl.filter(f => NEWF.test(f.name));
+  $('#namef').hidden = !fresh.length;
+  $('#namef').innerHTML = fresh.map(f => `<div class="nfrow"><span>${counts[f.id] ? `You saved ${counts[f.id]} post${counts[f.id] === 1 ? '' : 's'} from X into a new folder.` : 'A new folder from X is waiting for a name.'}</span><button type="button" data-name="${esc(f.id)}">Name it</button></div>`).join('');
 
   $('#achips').innerHTML = fl.map(f => `<button type="button" class="chip" data-a="${esc(f.id)}" aria-pressed="${addSel.has(f.id)}">${esc(f.name)}</button>`).join('')
     + `<button type="button" class="chip add" data-a="+">New folder</button>`;
@@ -918,13 +927,15 @@ $('#undo').addEventListener('click', async () => {
   if (u) await u();
 });
 
+$('#namef').addEventListener('click', e => { const b = e.target.closest('[data-name]'); if (b) openDlg(b.dataset.name, false, true); });
+
 // Folder dialog
 let dEdit = null, dArm = false, dForAdd = false;
-function openDlg(id, forAdd) {
+function openDlg(id, forAdd, naming) {
   if (!store || !ready()) { say('Still loading your folders. Try again in a moment.'); return; }
   dEdit = id; dArm = false; dForAdd = !!forAdd;
-  $('#dtitle').textContent = id ? 'Rename or delete folder' : 'New folder';
-  $('#fname').value = id ? fname(id) : '';
+  $('#dtitle').textContent = naming ? 'Name your new folder' : id ? 'Rename or delete folder' : 'New folder';
+  $('#fname').value = id && !naming ? fname(id) : '';
   $('#ddel').hidden = !id;
   $('#ddel').textContent = 'Delete folder';
   $('#dlg').showModal();
@@ -941,7 +952,19 @@ $('#dform').addEventListener('submit', async e => {
   $('#dlg').close();
   if (dEdit) {
     const f = folders.find(x => x.id === dEdit);
-    if (f) await putF({ ...f, name });
+    const other = folders.find(x => x.id !== dEdit && String(x.name).toLowerCase() === name.toLowerCase());
+    if (other) {
+      // Same name as another folder: its posts move there and this folder goes, so there aren't two.
+      const fid = dEdit;
+      for (const p of Object.values(posts)) {
+        if (!(p.folders || []).includes(fid)) continue;
+        await putP({ ...p, folders: [...new Set((p.folders || []).filter(x => x !== fid).concat(other.id))] });
+      }
+      await rmF(fid);
+      cur = other.id;
+      render();
+      say(`Combined with your folder ${other.name}.`);
+    } else if (f) await putF({ ...f, name });
   } else {
     const same = folders.find(x => String(x.name).toLowerCase() === name.toLowerCase());
     const f = same || { id: newId(), name, created: Date.now() };
