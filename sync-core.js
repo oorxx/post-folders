@@ -27,6 +27,8 @@ const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const str = (v, n) => String(v == null ? '' : v).slice(0, n);
 const newId = () => 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const pbs = u => /^https:\/\/pbs\.twimg\.com\//.test(u || '') ? String(u) : '';
+// Profile pictures: always the 200 px size, whichever size the link came in.
+const avUrl = u => /^https:\/\/pbs\.twimg\.com\/profile_images\//.test(u || '') && !/[\s"'<>]/.test(u) ? String(u).replace(/_(normal|bigger|mini|x96|400x400)(\.\w+)$/, '_200x200$2') : '';
 const postUrl = (id, handle) => handle ? `https://x.com/${handle}/status/${id}` : `https://x.com/i/web/status/${id}`;
 
 // Clean one post's details (from a file, another device or a look-up).
@@ -41,6 +43,9 @@ function cleanPost(id, p) {
   };
   if (+p.w > 0 && +p.h > 0) { out.w = Math.round(+p.w); out.h = Math.round(+p.h); }
   if (+p.lk > 0) out.lk = +p.lk;
+  if (+p.lkv > 0) out.lkv = Math.round(+p.lkv);
+  const av = avUrl(p.av);
+  if (av) out.av = av;
   return out;
 }
 
@@ -70,11 +75,20 @@ function toBackup(s) {
   for (const id of Object.keys(s.idx).sort()) { idx[id] = s.idx[id]; posts[id] = s.posts[id]; }
   return { app: 'post-folders', version: 1, folders, idx, posts };
 }
-const listText = s => [...new Set(Object.values(s.folders).map(f => String(f.name).replace(/[\r\n]+/g, ' ').trim()))]
-  .filter(Boolean).sort((a, b) => a.localeCompare(b)).join('\n') + '\n';
+// The first line lets the Share shortcut make a folder: picking it asks for a name. LV changes whenever
+// this format does, so every repository's folders.txt is rewritten once after an update.
+const NEW_FOLDER = '＋ New folder…', LV = 2;
+// Posts looked up since profile pictures were added carry lkv: LKV (see needsLookup).
+const LKV = 2;
+const isNewLine = s => /^[+＋]\s*new folder/i.test(s);
+const listText = s => NEW_FOLDER + '\n' + [...new Set(Object.values(s.folders).map(f => String(f.name).replace(/[\r\n]+/g, ' ').trim()))]
+  .filter(n => n && !isNewLine(n)).sort((a, b) => a.localeCompare(b)).map(n => n + '\n').join('');
 
 // What matters for "did anything change": folder names, which folders each post is in, and its details.
-const dh = p => p ? [String(p.text || '').length, p.name || '', p.handle || '', p.time || '', p.thumb || '', p.partial ? 1 : 0, p.video ? 1 : 0, p.lk ? 1 : 0, p.w || 0].join('|') : '';
+const dh = p => p ? [String(p.text || '').length, p.name || '', p.handle || '', p.time || '', p.thumb || '', p.partial ? 1 : 0, p.video ? 1 : 0, p.lk ? 1 : 0, p.w || 0,
+  // Whether there's a profile picture, and whether it was looked up under the current rules: flags, not
+  // the link itself, so two devices holding different links to the same picture don't keep swapping them.
+  p.av ? 1 : 0, (+p.lkv || 0) >= LKV ? 1 : 0].join('|') : '';
 function snap(s) {
   const f = {}, p = {};
   for (const id of Object.keys(s.folders)) f[id] = s.folders[id].name;
@@ -93,10 +107,11 @@ function mergeDetails(a, b) {
   if (!a) return b ? { ...b } : null;
   if (!b) return { ...a };
   const m = { ...b, ...a };
-  for (const k of ['name', 'time', 'thumb', 'w', 'h']) if (!a[k] && b[k]) m[k] = b[k];
+  for (const k of ['name', 'time', 'thumb', 'w', 'h', 'av']) if (!a[k] && b[k]) m[k] = b[k];
   if (!a.handle && b.handle) { m.handle = b.handle; m.url = b.url; }
   if (b.video) m.video = true;
   if (b.lk) m.lk = Math.max(a.lk || 0, b.lk);
+  if (b.lkv) m.lkv = Math.max(a.lkv || 0, b.lkv);
   const at = String(a.text || ''), bt = String(b.text || '');
   if (bt.length > at.length) { m.text = bt; m.partial = !!b.partial; }
   else if (bt.length === at.length && a.partial && !b.partial) m.partial = false;
@@ -158,7 +173,7 @@ function parseInbox(text) {
   text = String(text || '');
   const m = text.match(RX);
   if (!m) return null;
-  const names = text.split(/\r?\n/).map(s => s.trim()).filter(s => s && !/^https?:\/\//i.test(s) && !RX.test(s));
+  const names = text.split(/\r?\n/).map(s => s.trim()).filter(s => s && !isNewLine(s) && !/^https?:\/\//i.test(s) && !RX.test(s));
   return { id: m[2], handle: m[1] || '', names: names.map(n => n.slice(0, 40)) };
 }
 function applyInbox(M, items, now) {
@@ -195,13 +210,16 @@ async function lookup(id, fetchFn) {
     handle: (t.author && t.author.screen_name) || '', name: str(t.author && t.author.name, 80),
     text: str(t.text, MAX_TEXT), partial: false,
     time: t.created_timestamp ? new Date(t.created_timestamp * 1000).toISOString() : '',
-    thumb, video: media.some(x => x && (x.type === 'video' || x.type === 'gif'))
+    thumb, video: media.some(x => x && (x.type === 'video' || x.type === 'gif')),
+    av: avUrl(t.author && t.author.avatar_url)
   };
   if (thumb && first.width > 0 && first.height > 0) { out.w = first.width; out.h = first.height; }
   return out;
 }
 const oddTries = new Map();
-const needsLookup = p => !!p && !p.lk && !p.name && !p.text;
+// A post needs a look-up when it has no details at all, or no profile picture and hasn't been looked
+// up since pictures were added (LKV): then it's looked up once, and only gaps are filled in.
+const needsLookup = p => !!p && ((!p.lk && !p.name && !p.text) || (!p.av && (+p.lkv || 0) < LKV));
 async function enrich(M, fetchFn, budget) {
   let n = 0;
   for (const id of Object.keys(M.idx)) {
@@ -216,10 +234,10 @@ async function enrich(M, fetchFn, budget) {
       // getting odd answers is marked after 4 so it isn't looked up forever.
       const tries = (oddTries.get(id) || 0) + 1;
       oddTries.set(id, tries);
-      if (tries >= 4) M.posts[id] = { ...p, lk: Date.now() };
+      if (tries >= 4) M.posts[id] = { ...p, lk: Date.now(), lkv: LKV };
       continue;
     }
-    M.posts[id] = d ? { ...mergeDetails(p, cleanPost(id, { ...d, saved: p.saved })), lk: Date.now() } : { ...p, lk: Date.now() };
+    M.posts[id] = d ? { ...mergeDetails(p, cleanPost(id, { ...d, saved: p.saved })), lk: Date.now(), lkv: LKV } : { ...p, lk: Date.now(), lkv: LKV };
     if (d && !p.handle && d.handle) M.posts[id].url = postUrl(id, d.handle);
   }
   return n;
@@ -317,7 +335,7 @@ async function syncNow(ad, opts = {}) {
       catch (e) { if (e.status === 404 || e.status === 422) base = null; else throw e; }
     }
     const pending = previews && Object.keys(L.idx).some(id => needsLookup(L.posts[id]));
-    if (base && base.commit === commit && fpSnap(base) === fp(L) && !pending) {
+    if (base && base.commit === commit && base.lv === LV && fpSnap(base) === fp(L) && !pending) {
       return { state: 'ok', at: Date.now(), posts: Object.keys(L.idx).length, folders: Object.keys(L.folders).length, inbox: 0 };
     }
 
@@ -345,7 +363,7 @@ async function syncNow(ad, opts = {}) {
     if (previews) await enrich(M, fetchFn, budget);
 
     let head = commit;
-    if (fp(M) !== fp(R) || inboxE.length || !valid || !listE) {   // folders.txt too: a new repository starts with data.json only
+    if (fp(M) !== fp(R) || inboxE.length || !valid || !listE || !(base && base.lv === LV)) {   // folders.txt too: a new repository starts with data.json only
       const blob = await call('/git/blobs', { method: 'POST', body: JSON.stringify({ content: JSON.stringify(toBackup(M)), encoding: 'utf-8' }) });
       const list = await call('/git/blobs', { method: 'POST', body: JSON.stringify({ content: listText(M), encoding: 'utf-8' }) });
       const entries = [
@@ -364,10 +382,10 @@ async function syncNow(ad, opts = {}) {
     // base: what differs between L and now is this device's new edit (a post saved and removed again
     // stays removed), and what differs between L and M came from elsewhere (so it isn't lost).
     if (fp(M) !== fp(L) && !(await ad.write(M, L))) {
-      await ad.saveBase({ repo: cfg.repo, commit: head, ...snap(L) });
+      await ad.saveBase({ repo: cfg.repo, commit: head, lv: LV, ...snap(L) });
       continue;
     }
-    await ad.saveBase({ repo: cfg.repo, commit: more ? '' : head, ...snap(M) });   // '' = look again next time
+    await ad.saveBase({ repo: cfg.repo, commit: more ? '' : head, lv: LV, ...snap(M) });   // '' = look again next time
     return { state: 'ok', at: Date.now(), posts: Object.keys(M.idx).length, folders: Object.keys(M.folders).length, inbox: items.length };
   }
   return { state: 'busy' };
@@ -391,7 +409,7 @@ function sync(ad, opts) {
   return running;
 }
 
-const PF = { RX, MAX_TEXT, empty, cleanPost, fromBackup, toBackup, listText, snap, fp, merge, mergeDetails, parseInbox, applyInbox, lookup, needsLookup, enrich, describe, validRepo, validKey, cleanKey, sync, syncNow, newId };
+const PF = { RX, MAX_TEXT, NEW_FOLDER, empty, cleanPost, fromBackup, toBackup, listText, snap, fp, merge, mergeDetails, parseInbox, applyInbox, lookup, needsLookup, enrich, describe, validRepo, validKey, cleanKey, sync, syncNow, newId };
 if (typeof module === 'object' && module.exports) module.exports = PF;
 else root.PF = PF;
 })(typeof self !== 'undefined' ? self : globalThis);

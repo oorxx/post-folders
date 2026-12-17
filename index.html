@@ -77,6 +77,7 @@ h2{margin:0;font-size:clamp(24px,6vw,30px);font-weight:700;letter-spacing:-.025e
 .post{position:relative;display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;padding:14px}
 .post+.post::before{content:"";position:absolute;top:0;left:66px;right:0;border-top:.5px solid var(--hair)}
 .av{width:40px;height:40px;border-radius:50%;background:var(--fill);color:var(--ink);display:grid;place-items:center;font-weight:600;font-size:17px;position:relative}
+.av img{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;object-fit:cover}
 .av i{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff;font:600 10px/1 -apple-system,system-ui,sans-serif;font-style:normal;padding:3px 4px;border-radius:5px}
 .who{display:flex;flex-wrap:wrap;gap:0 6px;align-items:baseline}
 .who b{font-weight:600}
@@ -267,6 +268,7 @@ const RX = /https?:\/\/(?:www\.|mobile\.)?(?:x|twitter|fxtwitter|vxtwitter|fixup
 // offline), everything on this device still works; only sync and previews wait for the next online start.
 const core = typeof PF === 'object' && PF && ['sync', 'needsLookup', 'fp', 'cleanPost', 'mergeDetails', 'newId', 'validRepo', 'cleanKey', 'validKey']
   .every(k => typeof PF[k] === 'function') ? PF : null;
+const noAv = new Set();   // posts whose profile picture wouldn't load: shown with the letter
 const NO_CORE = 'Sync is unavailable until the app can reload while online.';
 // Small stand-ins for what the local features need when the engine is missing.
 const lo = {
@@ -285,12 +287,14 @@ const lo = {
       saved: +p.saved > 0 ? +p.saved : Date.now(), url };
     if (+p.w > 0 && +p.h > 0) { out.w = Math.round(+p.w); out.h = Math.round(+p.h); }
     if (+p.lk > 0) out.lk = +p.lk;
+    if (+p.lkv > 0) out.lkv = Math.round(+p.lkv);
+    if (/^https:\/\/pbs\.twimg\.com\/profile_images\/[^\s"'<>]*$/.test(p.av || '')) out.av = String(p.av);
     return out;
   },
   // Keep what is here, fill in what it lacks; the longer text wins.
   mergeDetails(a, b) {
     const m = { ...b, ...a };
-    for (const k of ['name', 'time', 'thumb', 'w', 'h']) if (!a[k] && b[k]) m[k] = b[k];
+    for (const k of ['name', 'time', 'thumb', 'w', 'h', 'av']) if (!a[k] && b[k]) m[k] = b[k];
     if (!a.handle && b.handle) { m.handle = b.handle; m.url = b.url; }
     if (b.video) m.video = true;
     if (String(b.text || '').length > String(a.text || '').length) { m.text = b.text; m.partial = !!b.partial; }
@@ -606,13 +610,14 @@ function guide() {
 <li>Add <b>Get Contents of URL</b> with this address, leaving Method on <b>GET</b>:${row('Folder list address', base + 'folders.txt')}Open <b>Show More</b> and add two headers. The first is named <b>Authorization</b>. Its value is this, followed by your access key:${row('Authorization (then paste your key)', 'Bearer ')}The second is named <b>Accept</b>, with this value:${row('Accept', 'application/vnd.github.raw')}</li>
 <li>Add <b>Split Text</b>, set to <b>New Lines</b>.</li>
 <li>Add <b>Choose from List</b> and turn on <b>Select Multiple</b>.</li>
-<li>Add <b>Text</b>. On the first line put the <b>Shortcut Input</b>; on the line below, the <b>Chosen Item</b>.</li>
+<li>Add <b>If</b> for the <b>Selected Item</b> (called Chosen Item on some iPhones), set to <b>contains</b> this:${row('If contains', 'New folder')}Inside the If, add <b>Ask for Input</b> (Text) with the question <b>Folder name</b>. Leave Otherwise empty.</li>
+<li>Add <b>Text</b> after End If, with three lines: the <b>Shortcut Input</b>, then the <b>Selected Item</b>, then the <b>If Result</b>.</li>
 <li>Add <b>Base64 Encode</b> for that Text, with Line Breaks set to <b>None</b>.</li>
 <li>Add <b>Format Date</b> for the <b>Current Date</b>, with Date Format set to Custom and this format:${row('Custom format', 'yyyyMMdd-HHmmss-SSS')}</li>
 <li>Add another <b>Get Contents of URL</b>. Its address is this, then the <b>Formatted Date</b>, then <b>.txt</b>:${row('Save address start', base + 'inbox/')}Set Method to <b>PUT</b> and add the same <b>Authorization</b> header as in step 2. Set Request Body to <b>JSON</b> with two Text fields: <b>message</b> set to this:${row('message', 'save')}and <b>content</b> set to the <b>Base64 Encoded</b> result.</li>
 <li>Add <b>Show Notification</b> with the text <b>Saved</b>.</li>
 </ol>
-<p>Your access key stays inside the shortcut on your iPhone. Each saved post waits in the repository until the next sync puts it in its folders: the post link, plus the folders you ticked. A folder name that doesn't exist yet becomes a new folder, and a post with no folder ticked goes to Inbox.</p>`;
+<p>Your access key stays inside the shortcut on your iPhone. Each saved post waits in the repository until the next sync puts it in its folders: the post link, plus the folders you ticked. Pick <b>＋ New folder…</b> at the top of the list to type a new folder's name. A post with no folder ticked goes to Inbox.</p>`;
 }
 $('#guide').addEventListener('click', async e => {
   const b = e.target.closest('[data-copy]');
@@ -782,7 +787,7 @@ function card(p) {
     `<label><input type="checkbox" data-pf="${esc(f.id)}"${v.includes(f.id) ? ' checked' : ''}>${esc(f.name)}</label>`).join('')}</div>` : '';
   const who = p.name || (p.handle ? '@' + p.handle : 'Post');
   return `<article class="post" data-id="${esc(p.id)}">
-    <div class="av" aria-hidden="true">${esc(String(p.name || p.handle || '?').charAt(0).toUpperCase())}${p.video && !big ? '<i>Video</i>' : ''}</div>
+    <div class="av" aria-hidden="true" data-l="${esc(String(p.name || p.handle || '?').charAt(0).toUpperCase())}">${/^https:\/\/pbs\.twimg\.com\/profile_images\//.test(p.av || '') && !noAv.has(p.id) ? `<img src="${esc(p.av)}" alt="" loading="lazy" decoding="async">` : esc(String(p.name || p.handle || '?').charAt(0).toUpperCase())}${p.video && !big ? '<i>Video</i>' : ''}</div>
     <div>
       <div class="who"><b>${esc(who)}</b>${p.handle && p.name ? `<span>@${esc(p.handle)}</span>` : ''}${p.time ? `<span>${esc(fmt(p.time))}</span>` : ''}<span>Saved ${esc(fmt(p.saved))}</span></div>
       ${textBlock(p)}
@@ -889,6 +894,8 @@ $('#list').addEventListener('error', e => {
     i.removeAttribute('srcset');
     if (i.getAttribute('src') !== p.thumb) { i.src = p.thumb; return; }
   }
+  const avBox = i.closest('.av');
+  if (avBox) { if (el) noAv.add(el.dataset.id); i.replaceWith(document.createTextNode(avBox.dataset.l || '?')); return; }
   const box = i.closest('.media');
   if (box) box.classList.add('broken');
 }, true);
@@ -962,7 +969,7 @@ $('#ddel').addEventListener('click', async () => {
 });
 
 // ---------- backups (same format as the PC extension) ----------
-const dsig = p => [p.handle, p.name, p.time, p.thumb, p.w, p.h, p.video ? 1 : 0, p.lk ? 1 : 0, p.partial ? 1 : 0, String(p.text || '').length].join('|');
+const dsig = p => [p.handle, p.name, p.time, p.thumb, p.av, p.w, p.h, p.video ? 1 : 0, p.lk ? 1 : 0, p.partial ? 1 : 0, String(p.text || '').length].join('|');
 $('#import').addEventListener('change', async e => {
   const file = e.target.files[0];
   e.target.value = '';
