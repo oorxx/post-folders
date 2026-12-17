@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>My post folders</title>
-<meta name="description" content="Private bookmark folders for posts from X. Everything is stored on this device.">
+<meta name="description" content="Private bookmark folders for posts from X, kept in step with your PC.">
 <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -38,6 +38,10 @@ h1{margin:0;font-size:clamp(28px,7vw,34px);font-weight:700;letter-spacing:-.025e
 #sync{font-size:13px;color:var(--mute)}
 #sync::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--mute);margin-right:6px;vertical-align:1px}
 #sync.ok::before{background:#34c759}
+#sync.busy::before{background:var(--blue);animation:breathe 1.2s ease-in-out infinite}
+#sync.bad::before{background:#ff9f0a}
+.smsg{margin:4px 0 0;font-size:13px;color:var(--mute)}
+.smsg a{color:var(--blue);text-decoration:none;font-weight:500}
 #addf{margin-top:14px;display:grid;gap:12px;max-width:760px;background:var(--card);border-radius:18px;padding:14px;box-shadow:0 .5px 0 var(--hair)}
 .urow{display:flex;gap:8px}#paste{flex:none}
 #url{flex:1;width:100%;height:44px;border-radius:12px;border:0;background:var(--fill);color:var(--ink);padding:0 14px;outline:none;transition:box-shadow .15s}
@@ -83,6 +87,17 @@ h2{margin:0;font-size:clamp(24px,6vw,30px);font-weight:700;letter-spacing:-.025e
 .more{min-height:32px;padding:0;background:none;color:var(--blue);font-weight:500;font-size:15px}
 .more:hover{background:none;text-decoration:underline}
 .part{margin:4px 0 0;color:var(--mute);font-size:13px}
+.ph{margin:8px 0 0;max-width:560px;padding:14px 16px;border-radius:16px;background:var(--fill);color:var(--mute);font-size:14px;animation:breathe 1.6s ease-in-out infinite}
+@keyframes breathe{50%{opacity:.5}}
+.media{position:relative;display:block;width:100%;max-width:560px;min-height:0;margin-top:10px;padding:0;border-radius:16px;overflow:hidden;background:var(--fill);border:.5px solid var(--hair);cursor:zoom-in;transition:opacity .2s}
+.media:hover{background:var(--fill)}
+.media:active{transform:none;opacity:.85}
+a.media{cursor:pointer}
+.media img{display:block;width:100%;height:100%;object-fit:cover}
+.media.broken{display:none}
+@media (max-width:700px){.media{width:calc(100% + 52px);max-width:none;margin-left:-52px}}
+.play{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:rgba(0,0,0,.4);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.75),0 6px 20px rgba(0,0,0,.25)}
+.play::after{content:"";position:absolute;left:26px;top:20px;border-style:solid;border-width:12px 0 12px 19px;border-color:transparent transparent transparent #fff}
 .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}
 .acts a{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:9999px;background:var(--blue);color:#fff;font-weight:600;text-decoration:none;font-size:15px}
 .acts a:hover{background:var(--blueH)}
@@ -98,8 +113,34 @@ h2{margin:0;font-size:clamp(24px,6vw,30px);font-weight:700;letter-spacing:-.025e
 .empty b{display:block;color:var(--ink);font-size:20px;font-weight:600;margin-bottom:6px}
 #more{display:block;margin:16px auto 0}
 #more[hidden]{display:none}
-footer{padding-block:4px max(28px,env(safe-area-inset-bottom,0px))}
-.fin{max-width:1240px;margin:0 auto;display:grid;gap:10px;padding:16px;background:var(--card);border-radius:18px;box-shadow:0 .5px 0 var(--hair)}
+footer{padding-block:4px max(28px,env(safe-area-inset-bottom,0px));display:grid;gap:14px}
+.fin{width:100%;max-width:1240px;margin:0 auto;display:grid;gap:10px;padding:16px;background:var(--card);border-radius:18px;box-shadow:0 .5px 0 var(--hair)}
+#sform{display:grid;gap:12px;max-width:560px}
+.fld{display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--mute)}
+.fld input{width:100%;height:44px;border-radius:12px;border:0;background:var(--fill);color:var(--ink);padding:0 14px;outline:none;font-weight:400;transition:box-shadow .15s}
+.fld input:focus{box-shadow:0 0 0 3px rgba(29,155,240,.35)}
+.fld input::placeholder{color:var(--mute)}
+#ghkey{-webkit-text-security:disc;text-security:disc}
+.chk{display:flex;gap:12px;align-items:flex-start;font-size:15px;cursor:pointer}
+.chk input{flex:none;width:20px;height:20px;margin:1px 0 0;accent-color:var(--blue)}
+#sst{font-size:14px;color:var(--ink)}
+#sst.bad{color:#ff9f0a}
+#sform [hidden]{display:none}
+details{border-radius:14px;background:var(--fill);max-width:760px}
+summary{min-height:44px;display:flex;align-items:center;padding:0 14px;font-weight:600;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg) translateY(-2px);transition:transform .2s}
+details[open] summary::after{transform:rotate(-135deg) translate(-2px,0)}
+#guide{padding:0 14px 14px;font-size:15px}
+#guide p{color:var(--ink)}
+#guide ol{margin:8px 0 0;padding-left:22px;display:grid;gap:10px}
+#guide li::marker{color:var(--mute);font-weight:600}
+#guide code{font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace}
+.kv{display:grid;gap:4px;margin:6px 0 2px}
+.kv span{font-size:13px;font-weight:600;color:var(--mute)}
+.kvr{display:flex;gap:6px;align-items:center}
+.kvr code{flex:1;padding:9px 12px;border-radius:10px;background:var(--card);overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}
+.kvr button{flex:none;min-height:36px;padding:0 14px;font-size:14px}
 footer h3{margin:0;font-size:17px;font-weight:600}
 footer p{margin:0;color:var(--mute);font-size:15px;max-width:68ch}
 .brow{display:flex;flex-wrap:wrap;gap:8px}
@@ -120,6 +161,13 @@ dialog h3{margin:0 0 14px;font-size:18px;font-weight:600}
 .danger:hover{background:rgba(255,59,48,.2)}
 #toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;align-items:center;gap:12px;background:var(--pop);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);color:var(--ink);padding:6px 6px 6px 16px;border-radius:9999px;border:.5px solid var(--hair);box-shadow:0 12px 40px var(--shadow);z-index:9;width:max-content;max-width:calc(100vw - 32px)}
 #toast[hidden]{display:none}
+#lb{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:max(60px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) max(24px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));border-radius:0;background:var(--glass);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);box-shadow:none;place-items:center;cursor:zoom-out}
+#lb[open]{display:grid;animation:fade .2s ease-out}
+#lb::backdrop{background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+#lbimg{max-width:100%;max-height:100%;object-fit:contain;border-radius:14px;box-shadow:0 20px 60px var(--shadow)}
+#lbx{position:absolute;top:max(12px,env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));width:40px;min-height:40px;height:40px;padding:0;border-radius:50%;background:var(--fill);color:var(--ink);display:grid;place-items:center}
+#lbx:hover{background:var(--fillH)}
+@keyframes fade{from{opacity:0}}
 #toast button{min-height:34px;font-size:15px}
 @media(min-width:860px){.tools{width:auto}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -129,6 +177,7 @@ dialog h3{margin:0 0 14px;font-size:18px;font-weight:600}
 <header class="band">
   <div class="hin">
     <div class="hrow"><h1>My post folders</h1><span id="sync">Saved on this device</span></div>
+    <p id="smsg" class="smsg" role="status" hidden></p>
     <p id="hs" class="hs" hidden><b>Add this to your Home Screen first.</b> Tap Share, then Add to Home Screen, and open it from the new icon. On iPhone, folders saved here in Safari stay separate from the Home Screen app, and Safari can clear them if you don't visit for a while.</p>
     <form id="addf" autocomplete="off">
       <div class="urow"><input id="url" type="text" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="Paste a post link from X" aria-label="Post link"><button type="button" id="paste" class="ghost">Paste</button></div>
@@ -157,10 +206,29 @@ dialog h3{margin:0 0 14px;font-size:18px;font-weight:600}
   <button type="button" id="more" class="ghost" hidden>Show more</button>
 </main>
 <footer class="band">
+  <section class="fin" id="syncbox" aria-labelledby="synch">
+    <h3 id="synch">Sync with your PC</h3>
+    <p>Keep the same folders here and in the PC extension. They're kept in a private GitHub repository that only you can see, and changes show up on the other side within a few minutes. To set it up, make a private repository on GitHub, then a fine-grained access key that can only use that repository, with Contents set to Read and write. Enter both here and in the extension.</p>
+    <p id="sst" role="status"></p>
+    <form id="sform" autocomplete="off">
+      <label class="fld">Repository<input id="srepo" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="yourname/post-folders"></label>
+      <label class="fld">Access key<input id="ghkey" name="ghkey" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-1p-ignore data-lpignore="true" placeholder="Paste your access key"></label>
+      <label class="chk"><input id="sprev" type="checkbox" checked>Show previews for posts saved from a link (looks them up on FxTwitter)</label>
+      <div class="brow">
+        <button type="submit" id="ssave">Save</button>
+        <button type="button" id="snow" class="ghost" hidden>Sync now</button>
+        <button type="button" id="soff" class="ghost danger" hidden>Turn off sync</button>
+      </div>
+    </form>
+    <details id="share">
+      <summary>Share from the X app</summary>
+      <div id="guide"></div>
+    </details>
+  </section>
   <div class="fin">
-    <h3>Match your PC</h3>
-    <p>Your folders are stored only on this device. Nothing is sent anywhere, and no one else who opens this page can see them.</p>
-    <p>To bring over your PC folders, choose Save backup file on the extension's folders page and load that file here. To send what you saved here to the PC, save a backup file here and load it in the extension. Loading a backup only adds posts and folders; it never deletes any. Save a backup now and then, in case this device is reset.</p>
+    <h3>Backup files</h3>
+    <p>Your folders are saved on this device. With sync on, they're also kept in your private GitHub repository, and nowhere else. Previews send only a post's number to FxTwitter to get its public details.</p>
+    <p>Backup files work without sync too: choose Save backup file on the extension's folders page and load that file here, or the other way round. Loading a backup only adds posts and folders; it never deletes any. Save a backup now and then, in case this device is reset.</p>
     <div class="brow">
       <label class="file">Load backup file<input id="import" type="file" accept=".json,application/json"></label>
       <button type="button" id="export" class="ghost">Save backup file</button>
@@ -182,7 +250,12 @@ dialog h3{margin:0 0 14px;font-size:18px;font-weight:600}
   </form>
 </dialog>
 <div id="toast" hidden><span id="toastt"></span><button type="button" id="undo">Undo</button></div>
+<dialog id="lb" aria-label="Picture">
+  <button type="button" id="lbx" aria-label="Close"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M1 1l12 12M13 1L1 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <img id="lbimg" alt="Picture from the post">
+</dialog>
 
+<script src="sync-core.js"></script>
 <script>
 {
 const $ = s => document.querySelector(s);
@@ -190,11 +263,70 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const PAGE = 50;
 const RX = /https?:\/\/(?:www\.|mobile\.)?(?:x|twitter|fxtwitter|vxtwitter|fixupx|fixvx)\.com\/(?:i\/web|([A-Za-z0-9_]{1,15}))\/status(?:es)?\/(\d+)/g;
 
+// The sync engine (sync-core.js). If it couldn't load (say, the first start after an update while
+// offline), everything on this device still works; only sync and previews wait for the next online start.
+const core = typeof PF === 'object' && PF && ['sync', 'needsLookup', 'fp', 'cleanPost', 'mergeDetails', 'newId', 'validRepo', 'cleanKey', 'validKey']
+  .every(k => typeof PF[k] === 'function') ? PF : null;
+const NO_CORE = 'Sync is unavailable until the app can reload while online.';
+// Small stand-ins for what the local features need when the engine is missing.
+const lo = {
+  newId: () => 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+  validRepo: r => /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/.test(r || ''),
+  cleanKey: k => String(k || '').trim().replace(/^bearer\s+/i, '').replace(/\s+/g, ''),
+  validKey: k => /^[\x21-\x7e]{10,300}$/.test(lo.cleanKey(k)),
+  cleanPost(id, p) {
+    p = p && typeof p === 'object' ? p : {};
+    const s = (v, n) => String(v == null ? '' : v).slice(0, n);
+    const handle = /^[A-Za-z0-9_]{1,15}$/.test(p.handle || '') ? p.handle : '';
+    const url = /^https:\/\/(?:www\.)?(?:x|twitter)\.com\/[^\s"'<>]*$/.test(p.url || '') ? String(p.url)
+      : handle ? `https://x.com/${handle}/status/${id}` : `https://x.com/i/web/status/${id}`;
+    const out = { id, handle, name: s(p.name, 80), text: s(p.text, 30000), partial: !!p.partial, time: s(p.time, 40),
+      thumb: /^https:\/\/pbs\.twimg\.com\//.test(p.thumb || '') ? String(p.thumb) : '', video: !!p.video,
+      saved: +p.saved > 0 ? +p.saved : Date.now(), url };
+    if (+p.w > 0 && +p.h > 0) { out.w = Math.round(+p.w); out.h = Math.round(+p.h); }
+    if (+p.lk > 0) out.lk = +p.lk;
+    return out;
+  },
+  // Keep what is here, fill in what it lacks; the longer text wins.
+  mergeDetails(a, b) {
+    const m = { ...b, ...a };
+    for (const k of ['name', 'time', 'thumb', 'w', 'h']) if (!a[k] && b[k]) m[k] = b[k];
+    if (!a.handle && b.handle) { m.handle = b.handle; m.url = b.url; }
+    if (b.video) m.video = true;
+    if (String(b.text || '').length > String(a.text || '').length) { m.text = b.text; m.partial = !!b.partial; }
+    if (a.saved && b.saved) m.saved = Math.min(a.saved, b.saved);
+    return m;
+  }
+};
+const C = core || lo;
+
 let folders = [], posts = {};            // posts: {id: {..., folders:[ids]}}
 let gotF = false, gotP = false, slow = false;
 let cur = 'all', q = '', sort = 'saved', shown = PAGE, pickOpen = null, undo = null;
 let addSel = new Set();
-let store = null;
+let store = null, usingIDB = false;
+let inflight = 0, uiStale = false;      // local saves still on their way to storage
+let prevOn = true;                      // previews on (read from the sync settings at each render)
+
+// The sync engine's view of the data: {folders: {id: folder}, idx: {postId: [folderIds]}, posts: {postId: details}}.
+function toState(fs, ps) {
+  const s = { folders: {}, idx: {}, posts: {} };
+  for (const f of fs || []) if (f && f.id != null) s.folders[f.id] = { id: f.id, name: f.name, created: f.created || 0 };
+  for (const p of ps || []) {
+    if (!p || p.id == null) continue;
+    const v = [...new Set((p.folders || []).filter(id => Object.prototype.hasOwnProperty.call(s.folders, id)))];
+    if (!v.length) continue;
+    const { folders: _, ...d } = p;
+    s.idx[p.id] = v.sort();
+    s.posts[p.id] = d;
+  }
+  return s;
+}
+const sig = o => JSON.stringify(Object.keys(o).sort().map(k => [k, o[k]]));
+const rowF = f => ({ id: f.id, name: f.name, created: f.created || 0 });
+const rowP = (next, id) => ({ ...next.posts[id], id, folders: next.idx[id] });
+// After sync stored new data: if a local save is still on its way, show storage again once it lands.
+const synced = () => { if (inflight) uiStale = true; };
 
 // ---------- storage: only on this device (IndexedDB; localStorage if that is unavailable) ----------
 const bc = 'BroadcastChannel' in self ? new BroadcastChannel('post-folders') : null;
@@ -238,11 +370,45 @@ async function useIDB() {
     t.onerror = () => rej(t.error);
     t.onabort = () => rej(t.error);
   }));
+  // Everything, read in one go so folders and posts match each other.
+  const readAll = () => run(d => new Promise((res, rej) => {
+    const t = d.transaction(['folders', 'posts'], 'readonly');
+    const rf = t.objectStore('folders').getAll(), rp = t.objectStore('posts').getAll();
+    t.oncomplete = () => res({ fs: rf.result || [], ps: rp.result || [] });
+    t.onerror = () => rej(t.error);
+    t.onabort = () => rej(t.error);
+  }));
+  // Store what sync worked out, in one step, but only if nothing changed here since sync read it.
+  const write = (next, prev) => run(d => new Promise((res, rej) => {
+    const t = d.transaction(['folders', 'posts'], 'readwrite');
+    const sf = t.objectStore('folders'), sp = t.objectStore('posts');
+    let moved = false;
+    const rf = sf.getAll(), rp = sp.getAll();
+    rp.onsuccess = () => {   // requests finish in order, so the folders are in too
+      const fs = rf.result || [], ps = rp.result || [];
+      if (core.fp(toState(fs, ps)) !== core.fp(prev)) { moved = true; t.abort(); return; }
+      const oldF = new Map(fs.map(f => [f.id, f])), oldP = new Map(ps.map(p => [p.id, p]));
+      for (const id of Object.keys(next.folders)) {
+        const f = rowF(next.folders[id]), o = oldF.get(id);
+        if (!o || sig(o) !== sig(f)) sf.put(f);
+        oldF.delete(id);
+      }
+      for (const id of oldF.keys()) sf.delete(id);
+      for (const id of Object.keys(next.idx)) {
+        const p = rowP(next, id), o = oldP.get(id);
+        if (!o || sig(o) !== sig(p)) sp.put(p);
+        oldP.delete(id);
+      }
+      for (const id of oldP.keys()) sp.delete(id);
+    };
+    t.oncomplete = () => res(true);
+    t.onabort = () => moved ? res(false) : rej(t.error || new Error('aborted'));
+  }));
   const load = async () => {
-    const [fs, ps] = await Promise.all([one('folders', 'readonly', s => s.getAll()), one('posts', 'readonly', s => s.getAll())]);
-    folders = fs || [];
+    const { fs, ps } = await readAll();
+    folders = fs;
     posts = {};
-    for (const p of ps || []) posts[p.id] = p;
+    for (const p of ps) posts[p.id] = p;
     gotF = gotP = true;
     render();
   };
@@ -252,6 +418,14 @@ async function useIDB() {
     setP: p => one('posts', 'readwrite', s => s.put(p)).then(ping),
     delP: id => one('posts', 'readwrite', s => s.delete(id)).then(ping),
     bulk: (fs, ps) => bulk(fs, ps).then(ping),
+    readAll,
+    write: async (next, prev) => {
+      if (!(await write(next, prev))) return false;
+      ping();
+      synced();
+      try { await load(); } catch {}
+      return true;
+    },
     reload: load
   };
   if (bc) bc.onmessage = () => load().catch(() => {});   // another open tab changed something
@@ -272,6 +446,20 @@ function useLocal() {
     setP: async p => change(() => { d.p[p.id] = p; }),
     delP: async id => change(() => { delete d.p[id]; }),
     bulk: async (fs, ps) => change(() => { for (const f of fs) d.f[f.id] = f; for (const p of ps) d.p[p.id] = p; }),
+    readAll: async () => { fresh(); return { fs: Object.values(d.f), ps: Object.values(d.p) }; },
+    write: async (next, prev) => {
+      fresh();
+      if (core.fp(toState(Object.values(d.f), Object.values(d.p))) !== core.fp(prev)) return false;
+      const nd = { f: {}, p: {} };
+      for (const id of Object.keys(next.folders)) nd.f[id] = rowF(next.folders[id]);
+      for (const id of Object.keys(next.idx)) nd.p[id] = rowP(next, id);
+      const old = d;
+      d = nd;
+      try { save(); } catch (e) { d = old; throw e; }
+      synced();
+      pub();
+      return true;
+    },
     reload: async () => { fresh(); pub(); }
   };
   addEventListener('storage', e => { if (e.key === K) { fresh(); pub(); } });
@@ -279,7 +467,164 @@ function useLocal() {
   pub();
 }
 
-function setSync(t, ok) { const s = $('#sync'); s.textContent = t; s.classList.toggle('ok', ok); }
+// ---------- sync with the PC through a private GitHub repository (see sync-core.js) ----------
+const K_CFG = 'pf-sync-cfg', K_BASE = 'pf-sync-base', K_ST = 'pf-sync-status';
+const lsGet = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const lsPut = (k, v) => localStorage.setItem(k, JSON.stringify(v));   // throws if storage is full
+const lsDel = k => { try { localStorage.removeItem(k); } catch {} };
+const cfgNow = () => { const c = lsGet(K_CFG); return c && typeof c === 'object' ? c : {}; };
+const syncOn = c => !!(c.repo && c.token);
+const inSafariTab = navigator.standalone === false;   // iPhone Safari, not opened from the Home Screen
+
+const adapter = {
+  loadCfg: async () => cfgNow(),
+  // Sync only ever adds the branch name; skip it if the settings were changed or turned off meanwhile.
+  saveCfg: async c => { const cur = cfgNow(); if (syncOn(cur) && cur.repo === c.repo && cur.token === c.token) lsPut(K_CFG, { ...cur, branch: c.branch || '' }); },
+  loadBase: async () => lsGet(K_BASE),
+  saveBase: async b => { const cur = cfgNow(); if (syncOn(cur) && cur.repo === b.repo) lsPut(K_BASE, b); },
+  read: async () => { const { fs, ps } = await store.readAll(); return toState(fs, ps); },
+  write: (next, prev) => store.write(next, prev)
+};
+
+let syncing = false, soonT = 0, tickT = 0, retryT = 0;
+function soon() { clearTimeout(soonT); soonT = setTimeout(runSync, 1500); }
+async function runSync() {
+  clearTimeout(soonT); clearTimeout(retryT);
+  if (!core || !store || !ready()) return;
+  const c = cfgNow(), on = syncOn(c);
+  if (!on && (c.previews === false || !Object.values(posts).some(p => core.needsLookup(p) && valid(p).length))) return;
+  if (on) { syncing = true; showSync(); }
+  const r = await core.sync(adapter, { device: 'the iPhone app' });
+  syncing = false;
+  if (syncOn(cfgNow()) && r.state !== 'off') {
+    const st = r.state === 'busy'
+      ? { state: 'error', at: Date.now(), message: 'Another device was syncing at the same moment. Trying again shortly.' }
+      : { state: r.state, at: r.at || Date.now(), message: r.message || '' };
+    try { lsPut(K_ST, st); } catch {}
+    if (r.state === 'busy') retryT = setTimeout(runSync, 20000);
+    if (r.inbox) say(`Added ${r.inbox} post${r.inbox === 1 ? '' : 's'} shared from the X app.`);
+  }
+  showSync();
+}
+function ago(t) {
+  const s = (Date.now() - t) / 1000;
+  if (!(s < 60)) {
+    if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+    if (s < 86400) { const h = Math.floor(s / 3600); return `${h} hour${h === 1 ? '' : 's'} ago`; }
+    return 'on ' + fmt(t);
+  }
+  return 'just now';
+}
+function setSync(t, cls) { const s = $('#sync'); s.textContent = t; s.className = cls || ''; }
+function showSync() {
+  const c = cfgNow(), on = syncOn(c), st = lsGet(K_ST) || {}, line = $('#smsg'), box = $('#sst');
+  line.hidden = true;
+  box.className = '';
+  if (!on || !core) {
+    if (store) setSync(inSafariTab ? 'Open it from your Home Screen' : usingIDB ? 'Saved on this device' : 'Saved in this browser', inSafariTab ? '' : 'ok');
+    box.textContent = core ? 'Sync is off. Your folders are saved on this device only.' : NO_CORE;
+    if (!core && on) { line.textContent = NO_CORE; line.hidden = false; }
+  } else if (syncing) {
+    setSync('Syncing…', 'busy');
+    box.textContent = `Syncing with ${c.repo}…`;
+  } else if (st.state === 'ok') {
+    setSync('Synced ' + ago(st.at), 'ok');
+    box.textContent = `Synced with ${c.repo} ${ago(st.at)}.`;
+  } else if (st.state === 'error') {
+    setSync('Not synced', 'bad');
+    line.innerHTML = `${esc(st.message)} <a href="#syncbox">Sync settings</a>`;
+    line.hidden = false;
+    box.textContent = st.message || "Couldn't sync just now. It will try again.";
+    box.className = 'bad';
+  } else {
+    setSync('Not synced yet', '');
+    box.textContent = `Set to sync with ${c.repo}.`;
+  }
+  $('#snow').hidden = !on || !core;
+  $('#soff').hidden = !on;
+  $('#ghkey').placeholder = c.token ? 'Saved. Paste a new one to replace it' : 'Paste your access key';
+}
+// Every 2 minutes, only while the app is on screen.
+function setTick() { clearInterval(tickT); tickT = document.hidden ? 0 : setInterval(runSync, 120000); }
+document.addEventListener('visibilitychange', () => { setTick(); if (!document.hidden) runSync(); });
+
+function fillSync() {
+  const c = cfgNow();
+  $('#srepo').value = c.repo || '';
+  $('#ghkey').value = '';
+  $('#sprev').checked = c.previews !== false;
+  guide();
+  showSync();
+}
+const sMsg = t => { const b = $('#sst'); b.textContent = t; b.className = ''; };
+$('#sform').addEventListener('submit', e => {
+  e.preventDefault();
+  const old = cfgNow();
+  const repo = $('#srepo').value.trim().replace(/^https?:\/\/(?:www\.)?github\.com\//i, '').replace(/\.git$/i, '').replace(/\/+$/, '');
+  const key = C.cleanKey($('#ghkey').value);   // drops a pasted "Bearer " and any spaces or line breaks
+  if (!C.validRepo(repo)) { sMsg('Write the repository as yourname/repository-name.'); $('#srepo').focus(); return; }
+  const token = key || old.token || '';
+  if (!token) { sMsg('Paste your access key too.'); $('#ghkey').focus(); return; }
+  if (!C.validKey(token)) { sMsg("That access key doesn't look right. Copy it again from GitHub and paste only the key."); $('#ghkey').focus(); return; }
+  const next = { repo, token, branch: repo === old.repo ? old.branch || '' : '', previews: $('#sprev').checked };
+  try {
+    // The last-sync snapshot belongs to one repository; it stays (also after Turn off sync) while that is the one used.
+    if ((lsGet(K_BASE) || {}).repo !== repo) lsDel(K_BASE);
+    lsPut(K_CFG, next);
+  } catch { sMsg("Couldn't save the settings. Try again."); return; }
+  lsDel(K_ST);
+  fillSync();
+  render();
+  runSync();
+});
+// Keeps the last-sync snapshot, so turning sync back on later with the same repository still knows
+// what was deleted meanwhile (instead of bringing it back).
+$('#soff').addEventListener('click', () => {
+  const { repo, token, branch, ...rest } = cfgNow();
+  try { lsPut(K_CFG, { ...rest, previews: rest.previews !== false }); } catch {}
+  lsDel(K_ST);
+  fillSync();
+  sMsg('Sync is off. Your folders stay on this device.');
+});
+$('#snow').addEventListener('click', () => runSync());
+$('#sprev').addEventListener('change', e => {
+  try { lsPut(K_CFG, { ...cfgNow(), previews: e.target.checked }); } catch {}
+  render();
+  if (e.target.checked) runSync();
+});
+
+// The steps for an iPhone Shortcut that saves a post from the X app's Share button.
+function guide() {
+  const repo = cfgNow().repo;
+  const g = $('#guide');
+  if (!repo) { g.innerHTML = '<p>Save your repository above first. The steps will then show the exact addresses to type in.</p>'; return; }
+  const base = `https://api.github.com/repos/${repo}/contents/`;
+  const row = (label, v) => `<div class="kv"><span>${esc(label)}</span><div class="kvr"><code>${esc(v)}</code><button type="button" class="ghost" data-copy="${esc(v)}">Copy</button></div></div>`;
+  g.innerHTML = `<p>Save a post without leaving X: tap Share on the post, choose your shortcut, then tick its folders. It shows up here and on your PC at the next sync. Set it up once in the Shortcuts app:</p>
+<ol>
+<li>Tap <b>+</b> to make a new shortcut and name it <b>Save to folder</b>. Open its settings (the <b>ⓘ</b> button) and turn on <b>Show in Share Sheet</b>. Then set the first line so it reads: Receive <b>URLs</b> and <b>Text</b> input from <b>Share Sheet</b>. If there's no input: <b>Get Clipboard</b>. That way it also works with a link you copied.</li>
+<li>Add <b>Get Contents of URL</b> with this address, leaving Method on <b>GET</b>:${row('Folder list address', base + 'folders.txt')}Open <b>Show More</b> and add two headers. The first is named <b>Authorization</b>. Its value is this, followed by your access key:${row('Authorization (then paste your key)', 'Bearer ')}The second is named <b>Accept</b>, with this value:${row('Accept', 'application/vnd.github.raw')}</li>
+<li>Add <b>Split Text</b>, set to <b>New Lines</b>.</li>
+<li>Add <b>Choose from List</b> and turn on <b>Select Multiple</b>.</li>
+<li>Add <b>Text</b>. On the first line put the <b>Shortcut Input</b>; on the line below, the <b>Chosen Item</b>.</li>
+<li>Add <b>Base64 Encode</b> for that Text, with Line Breaks set to <b>None</b>.</li>
+<li>Add <b>Format Date</b> for the <b>Current Date</b>, with Date Format set to Custom and this format:${row('Custom format', 'yyyyMMdd-HHmmss-SSS')}</li>
+<li>Add another <b>Get Contents of URL</b>. Its address is this, then the <b>Formatted Date</b>, then <b>.txt</b>:${row('Save address start', base + 'inbox/')}Set Method to <b>PUT</b> and add the same <b>Authorization</b> header as in step 2. Set Request Body to <b>JSON</b> with two Text fields: <b>message</b> set to this:${row('message', 'save')}and <b>content</b> set to the <b>Base64 Encoded</b> result.</li>
+<li>Add <b>Show Notification</b> with the text <b>Saved</b>.</li>
+</ol>
+<p>Your access key stays inside the shortcut on your iPhone. Each saved post waits in the repository until the next sync puts it in its folders: the post link, plus the folders you ticked. A folder name that doesn't exist yet becomes a new folder, and a post with no folder ticked goes to Inbox.</p>`;
+}
+$('#guide').addEventListener('click', async e => {
+  const b = e.target.closest('[data-copy]');
+  if (!b) return;
+  try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copied'; }
+  catch {
+    const r = document.createRange(); r.selectNodeContents(b.previousElementSibling);
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    b.textContent = 'Press and hold to copy';
+  }
+  setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+});
 
 // Paste button (iPhone asks once to allow pasting)
 $('#paste').addEventListener('click', async () => {
@@ -295,21 +640,28 @@ async function failed() {
   try { await store.reload(); } catch {}
   return false;
 }
-async function putF(f) { const i = folders.findIndex(x => x.id === f.id); i < 0 ? folders.push(f) : folders[i] = f; render(); try { await store.setF(f); return true; } catch { return failed(); } }
-async function rmF(id) { folders = folders.filter(f => f.id !== id); render(); try { await store.delF(id); return true; } catch { return failed(); } }
+// Each saved change also asks for a sync a moment later (several quick changes share one).
+async function keep(op) {
+  inflight++;
+  try { await op(); soon(); return true; }
+  catch { return failed(); }
+  finally { if (!--inflight && uiStale) { uiStale = false; store.reload().catch(() => {}); } }
+}
+async function putF(f) { const i = folders.findIndex(x => x.id === f.id); i < 0 ? folders.push(f) : folders[i] = f; render(); return keep(() => store.setF(f)); }
+async function rmF(id) { folders = folders.filter(f => f.id !== id); render(); return keep(() => store.delF(id)); }
 async function putP(p) {
   if (!p.folders.length) return rmP(p.id);
   posts[p.id] = p; render();
-  try { await store.setP(p); return true; } catch { return failed(); }
+  return keep(() => store.setP(p));
 }
-async function rmP(id) { delete posts[id]; render(); try { await store.delP(id); return true; } catch { return failed(); } }
+async function rmP(id) { delete posts[id]; render(); return keep(() => store.delP(id)); }
 
 // ---------- view ----------
 const ready = () => gotF && gotP;
 const fname = id => (folders.find(f => f.id === id) || {}).name || '';
 const sorted = () => [...folders].sort((a, b) => String(a.name).localeCompare(String(b.name)));
 const valid = p => (p.folders || []).filter(f => folders.some(x => x.id === f));
-const newId = () => 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const newId = C.newId;
 
 function fmt(t) {
   if (!t) return '';
@@ -336,6 +688,7 @@ function view() {
 }
 
 function render() {
+  prevOn = !!core && cfgNow().previews !== false;
   if (cur !== 'all' && !folders.some(f => f.id === cur)) cur = 'all';
   for (const id of addSel) if (!folders.some(f => f.id === id)) addSel.delete(id);
   const fl = sorted();
@@ -382,7 +735,12 @@ function render() {
 // Long posts: show 4 lines with "Show more"; while searching, start the preview where the match is.
 const openTxt = new Set();
 function textBlock(p) {
-  if (!p.text) return `<p class="txt none">Saved from a link. Open it on X to see the post.</p>`;
+  if (!p.text) {
+    if (p.lk && !p.name) return `<p class="txt none">This post couldn't be loaded. It may be deleted or private.</p>`;
+    if (p.name || p.thumb) return '';   // a post with only a picture
+    if (prevOn) return `<p class="ph">Loading preview…</p>`;
+    return `<p class="txt none">Saved from a link. Open it on X to see the post.</p>`;
+  }
   const text = String(p.text), open = openTxt.has(p.id);
   let shown = text;
   if (q && !open) {
@@ -395,18 +753,40 @@ function textBlock(p) {
     (p.partial ? `<p class="part">Only the start of this post was saved. Open it on X on your PC once and the rest is added.</p>` : '');
 }
 
+// Big picture: X's image server gives the same picture in several sizes (small is 680 wide, medium 1200).
+function pic(u, size) {
+  try {
+    const x = new URL(u);
+    if (x.hostname !== 'pbs.twimg.com' || !/^\/(?:media|ext_tw_video_thumb|amplify_video_thumb)\//.test(x.pathname)) return '';
+    x.searchParams.set('name', size);
+    return x.href;
+  } catch { return ''; }
+}
+const ratio = p => p.w > 0 && p.h > 0 ? Math.min(2, Math.max(.8, p.w / p.h)).toFixed(4) : '1.7778';
+function media(p, url) {
+  if (!/^https:\/\/pbs\.twimg\.com\//.test(p.thumb || '')) return '';
+  const s = pic(p.thumb, 'small'), m = pic(p.thumb, 'medium');
+  const img = `<img src="${esc(s || p.thumb)}"${s ? ` srcset="${esc(s)} 680w, ${esc(m)} 1200w" sizes="(max-width: 700px) 100vw, 560px"` : ''} loading="lazy" decoding="async" alt="">`;
+  const st = `style="aspect-ratio:${ratio(p)}"`;
+  return p.video
+    ? `<a class="media" href="${esc(url)}" target="_blank" rel="noopener" ${st} aria-label="Play the video on X">${img}<span class="play" aria-hidden="true"></span></a>`
+    : `<button type="button" class="media" data-act="zoom" ${st} aria-label="Show the picture full size">${img}</button>`;
+}
+
 function card(p) {
   const url = /^https:\/\//.test(p.url || '') ? p.url : `https://x.com/i/web/status/${p.id}`;
+  const big = media(p, url);
   const v = valid(p);
   const others = cur === 'all' ? v : v.filter(f => f !== cur);
   const pick = pickOpen === p.id ? `<div class="pickm">${sorted().map(f =>
     `<label><input type="checkbox" data-pf="${esc(f.id)}"${v.includes(f.id) ? ' checked' : ''}>${esc(f.name)}</label>`).join('')}</div>` : '';
   const who = p.name || (p.handle ? '@' + p.handle : 'Post');
   return `<article class="post" data-id="${esc(p.id)}">
-    <div class="av" aria-hidden="true">${esc(String(p.name || p.handle || '?').charAt(0).toUpperCase())}${p.video ? '<i>Video</i>' : ''}</div>
+    <div class="av" aria-hidden="true">${esc(String(p.name || p.handle || '?').charAt(0).toUpperCase())}${p.video && !big ? '<i>Video</i>' : ''}</div>
     <div>
       <div class="who"><b>${esc(who)}</b>${p.handle && p.name ? `<span>@${esc(p.handle)}</span>` : ''}${p.time ? `<span>${esc(fmt(p.time))}</span>` : ''}<span>Saved ${esc(fmt(p.saved))}</span></div>
       ${textBlock(p)}
+      ${big}
       ${others.length ? `<div class="tags">${others.map(f => `<span>${esc(fname(f))}</span>`).join('')}</div>` : ''}
       <div class="acts">
         <a href="${esc(url)}" target="_blank" rel="noopener">Open on X</a>
@@ -463,11 +843,8 @@ $('#addf').addEventListener('submit', async e => {
     if (seen.has(id)) continue;
     seen.add(id);
     const old = posts[id];
-    const p = old ? { ...old, folders: [...new Set([...valid(old), ...addSel])] } : {
-      id, handle, name: '', text: '', time: '', thumb: '', video: false, saved: Date.now(),
-      url: handle ? `https://x.com/${handle}/status/${id}` : `https://x.com/i/web/status/${id}`,
-      folders: [...addSel]
-    };
+    const p = old ? { ...old, folders: [...new Set([...valid(old), ...addSel])] }
+      : { ...C.cleanPost(id, { handle, saved: Date.now() }), folders: [...addSel] };
     if (!(await putP(p))) { m.textContent = "Couldn't save. Try again."; return; }
   }
   $('#url').value = '';
@@ -480,6 +857,7 @@ $('#list').addEventListener('click', async e => {
   if (!b) return;
   const id = b.closest('.post').dataset.id, p = posts[id];
   if (!p) return;
+  if (b.dataset.act === 'zoom') { openLb(p); return; }
   if (b.dataset.act === 'txt') { openTxt.has(id) ? openTxt.delete(id) : openTxt.add(id); render(); return; }
   if (b.dataset.act === 'pick') { pickOpen = pickOpen === id ? null : id; render(); return; }
   if (b.dataset.act === 'rm') {
@@ -502,6 +880,27 @@ $('#list').addEventListener('change', async e => {
   await putP({ ...p, folders: [...s] });
   if (!s.size) toast('Post deleted', () => restore(before, [c.dataset.pf]));
 });
+// A picture that won't load: try the address as saved, then hide the picture.
+$('#list').addEventListener('error', e => {
+  const i = e.target;
+  if (!(i instanceof HTMLImageElement)) return;
+  const el = i.closest('.post'), p = el && posts[el.dataset.id];
+  if (i.hasAttribute('srcset') && p && p.thumb) {
+    i.removeAttribute('srcset');
+    if (i.getAttribute('src') !== p.thumb) { i.src = p.thumb; return; }
+  }
+  const box = i.closest('.media');
+  if (box) box.classList.add('broken');
+}, true);
+
+// Full-screen picture: closes with a tap anywhere, the close button or Escape.
+function openLb(p) {
+  $('#lbimg').src = pic(p.thumb, 'large') || p.thumb;
+  $('#lb').showModal();
+}
+$('#lb').addEventListener('click', () => $('#lb').close());
+$('#lb').addEventListener('close', () => $('#lbimg').removeAttribute('src'));
+
 function restore(before, removed) {
   const now = posts[before.id];
   return putP({ ...(now || before), folders: [...new Set([...(now ? valid(now) : []), ...removed])] });
@@ -563,6 +962,7 @@ $('#ddel').addEventListener('click', async () => {
 });
 
 // ---------- backups (same format as the PC extension) ----------
+const dsig = p => [p.handle, p.name, p.time, p.thumb, p.w, p.h, p.video ? 1 : 0, p.lk ? 1 : 0, p.partial ? 1 : 0, String(p.text || '').length].join('|');
 $('#import').addEventListener('change', async e => {
   const file = e.target.files[0];
   e.target.value = '';
@@ -597,28 +997,18 @@ $('#import').addEventListener('change', async e => {
     const fs = [...new Set(b.idx[id].map(f => map[String(f)]).filter(Boolean))];
     if (!fs.length) continue;
     const old = posts[id];
-    const clean = {
-      id, handle: String(src.handle || '').slice(0, 15), name: String(src.name || '').slice(0, 80),
-      text: String(src.text || '').slice(0, 30000), partial: !!src.partial, time: String(src.time || ''), thumb: '',
-      video: !!src.video, saved: +src.saved || Date.now(),
-      url: /^https:\/\//.test(src.url || '') ? String(src.url) : `https://x.com/i/web/status/${id}`
-    };
+    const clean = C.cleanPost(id, src);   // keeps pictures from X's image server only
     if (!old) { out.push({ ...clean, folders: fs }); added++; continue; }
-    const merged = { ...clean, ...old, folders: [...new Set([...valid(old), ...fs])] };
-    let changed = merged.folders.length !== valid(old).length;
-    // Keep whichever copy has more of the post's text (e.g. the PC filled in a long post).
-    if (clean.text.length > String(old.text || '').length) { merged.text = clean.text; merged.partial = clean.partial; changed = true; }
-    // Fill in details a post saved from a link doesn't have yet.
-    for (const k of ['name', 'time', 'video']) if (!old[k] && clean[k]) { merged[k] = clean[k]; changed = true; }
-    if (!old.handle && clean.handle) { merged.handle = clean.handle; merged.url = clean.url; changed = true; }
-    if (changed) out.push(merged);
+    // Fill in details this copy lacks; whichever copy has more of the post's text wins.
+    const { folders: _, ...od } = old;
+    const merged = { ...C.mergeDetails(od, clean), id, folders: [...new Set([...valid(old), ...fs])] };
+    if (merged.folders.length !== valid(old).length || dsig(merged) !== dsig(od)) out.push(merged);
   }
   if (!newF.length && !out.length) { m.textContent = 'Backup loaded. Everything in it was already here.'; return; }
   folders.push(...newF);
   for (const p of out) posts[p.id] = p;
   render();
-  try { await store.bulk(newF, out); }
-  catch { await failed(); m.textContent = "Couldn't load the backup. Try again."; return; }
+  if (!(await keep(() => store.bulk(newF, out)))) { m.textContent = "Couldn't load the backup. Try again."; return; }
   m.textContent = added ? `Backup loaded: ${added} new post${added === 1 ? '' : 's'} added.` : 'Backup loaded. Missing details were filled in.';
 });
 
@@ -656,7 +1046,7 @@ $('#export').addEventListener('click', async () => {
 
 // ---------- start ----------
 render();
-const inSafariTab = navigator.standalone === false;   // iPhone Safari, not opened from the Home Screen
+fillSync();
 if (inSafariTab) $('#hs').hidden = false;
 (async () => {
   let ok = false;
@@ -664,7 +1054,10 @@ if (inSafariTab) $('#hs').hidden = false;
     try { await useIDB(); ok = true; } catch { await new Promise(r => setTimeout(r, 300)); }
   }
   if (!ok) useLocal();
-  setSync(inSafariTab ? 'Open it from your Home Screen' : ok ? 'Saved on this device' : 'Saved in this browser', !inSafariTab);
+  usingIDB = ok;
+  showSync();
+  runSync();
+  setTick();
   try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch {}
 })();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
