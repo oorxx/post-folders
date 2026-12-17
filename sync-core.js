@@ -46,6 +46,9 @@ function cleanPost(id, p) {
   if (+p.lkv > 0) out.lkv = Math.round(+p.lkv);
   const av = avUrl(p.av);
   if (av) out.av = av;
+  // Seen: when you marked it (a positive time), or when you unmarked it (the same, negative).
+  // The latest change wins when two devices disagree.
+  if (Number.isFinite(+p.seen) && +p.seen !== 0) out.seen = Math.round(+p.seen);
   return out;
 }
 
@@ -90,7 +93,7 @@ const listText = s => NEW_FOLDER + '\n' + [...new Set(Object.values(s.folders).m
 const dh = p => p ? [String(p.text || '').length, p.name || '', p.handle || '', p.time || '', p.thumb || '', p.partial ? 1 : 0, p.video ? 1 : 0, p.lk ? 1 : 0, p.w || 0,
   // Whether there's a profile picture, and whether it was looked up under the current rules: flags, not
   // the link itself, so two devices holding different links to the same picture don't keep swapping them.
-  p.av ? 1 : 0, (+p.lkv || 0) >= LKV ? 1 : 0].join('|') : '';
+  p.av ? 1 : 0, (+p.lkv || 0) >= LKV ? 1 : 0, +p.seen || 0].join('|') : '';
 function snap(s) {
   const f = {}, p = {};
   for (const id of Object.keys(s.folders)) f[id] = s.folders[id].name;
@@ -118,6 +121,8 @@ function mergeDetails(a, b) {
   if (bt.length > at.length) { m.text = bt; m.partial = !!b.partial; }
   else if (bt.length === at.length && a.partial && !b.partial) m.partial = false;
   if (a.saved && b.saved) m.saved = Math.min(a.saved, b.saved);
+  const as = +a.seen || 0, bs = +b.seen || 0;
+  if (as || bs) m.seen = Math.abs(bs) > Math.abs(as) ? bs : as;
   return m;
 }
 

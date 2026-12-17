@@ -99,6 +99,7 @@ a.media{cursor:pointer}
 @media (max-width:700px){.media{width:calc(100% + 52px);max-width:none;margin-left:-52px}}
 .play{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:rgba(0,0,0,.4);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.75),0 6px 20px rgba(0,0,0,.25)}
 .play::after{content:"";position:absolute;left:26px;top:20px;border-style:solid;border-width:12px 0 12px 19px;border-color:transparent transparent transparent #fff}
+.post.seen>*{opacity:.5}.seenb[aria-pressed="true"]{color:var(--blue);font-weight:600}
 .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}
 .acts a{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:9999px;background:var(--blue);color:#fff;font-weight:600;text-decoration:none;font-size:15px}
 .acts a:hover{background:var(--blueH)}
@@ -202,6 +203,11 @@ dialog h3{margin:0 0 14px;font-size:18px;font-weight:600}
         <option value="old">Oldest saved</option>
         <option value="time">Newest posts</option>
       </select>
+      <select id="show" aria-label="Show">
+        <option value="all">All posts</option>
+        <option value="new">Not seen yet</option>
+        <option value="seen">Seen</option>
+      </select>
       <button type="button" id="editf" class="ghost" hidden>Rename or delete</button>
     </div>
   </div>
@@ -294,6 +300,7 @@ const lo = {
     if (+p.lk > 0) out.lk = +p.lk;
     if (+p.lkv > 0) out.lkv = Math.round(+p.lkv);
     if (/^https:\/\/pbs\.twimg\.com\/profile_images\/[^\s"'<>]*$/.test(p.av || '')) out.av = String(p.av);
+    if (Number.isFinite(+p.seen) && +p.seen !== 0) out.seen = Math.round(+p.seen);
     return out;
   },
   // Keep what is here, fill in what it lacks; the longer text wins.
@@ -304,6 +311,8 @@ const lo = {
     if (b.video) m.video = true;
     if (String(b.text || '').length > String(a.text || '').length) { m.text = b.text; m.partial = !!b.partial; }
     if (a.saved && b.saved) m.saved = Math.min(a.saved, b.saved);
+    const as = +a.seen || 0, bs = +b.seen || 0;
+    if (as || bs) m.seen = Math.abs(bs) > Math.abs(as) ? bs : as;
     return m;
   }
 };
@@ -311,7 +320,7 @@ const C = core || lo;
 
 let folders = [], posts = {};            // posts: {id: {..., folders:[ids]}}
 let gotF = false, gotP = false, slow = false;
-let cur = 'all', q = '', sort = 'saved', shown = PAGE, pickOpen = null, undo = null;
+let show = 'all', cur = 'all', q = '', sort = 'saved', shown = PAGE, pickOpen = null, undo = null;
 let addSel = new Set();
 let store = null, usingIDB = false;
 let inflight = 0, uiStale = false;      // local saves still on their way to storage
@@ -685,6 +694,7 @@ function fmt(t) {
 function view() {
   let l = Object.values(posts).filter(p => valid(p).length);
   if (cur !== 'all') l = l.filter(p => p.folders.includes(cur));
+  if (show !== 'all') l = l.filter(p => (+p.seen > 0) === (show === 'seen'));
   if (q) {
     const t = q.toLowerCase();
     l = l.filter(p => [p.name, p.handle, p.text, ...valid(p).map(fname)].join(' ').toLowerCase().includes(t));
@@ -795,7 +805,8 @@ function card(p) {
   const pick = pickOpen === p.id ? `<div class="pickm">${sorted().map(f =>
     `<label><input type="checkbox" data-pf="${esc(f.id)}"${v.includes(f.id) ? ' checked' : ''}>${esc(f.name)}</label>`).join('')}</div>` : '';
   const who = p.name || (p.handle ? '@' + p.handle : 'Post');
-  return `<article class="post" data-id="${esc(p.id)}">
+  const seen = +p.seen > 0;
+  return `<article class="post${seen ? ' seen' : ''}" data-id="${esc(p.id)}">
     <div class="av" aria-hidden="true" data-l="${esc(String(p.name || p.handle || '?').charAt(0).toUpperCase())}">${/^https:\/\/pbs\.twimg\.com\/profile_images\//.test(p.av || '') && !noAv.has(p.id) ? `<img src="${esc(p.av)}" alt="" loading="lazy" decoding="async">` : esc(String(p.name || p.handle || '?').charAt(0).toUpperCase())}${p.video && !big ? '<i>Video</i>' : ''}</div>
     <div>
       <div class="who"><b>${esc(who)}</b>${p.handle && p.name ? `<span>@${esc(p.handle)}</span>` : ''}${p.time ? `<span>${esc(fmt(p.time))}</span>` : ''}<span>Saved ${esc(fmt(p.saved))}</span></div>
@@ -804,6 +815,7 @@ function card(p) {
       ${others.length ? `<div class="tags">${others.map(f => `<span>${esc(fname(f))}</span>`).join('')}</div>` : ''}
       <div class="acts">
         <a href="${esc(url)}" target="_blank" rel="noopener">Open on X</a>
+        <button type="button" class="ghost seenb" data-act="seen" aria-pressed="${seen}">${seen ? '✓ Seen' : 'Mark seen'}</button>
         <button type="button" class="ghost" data-act="pick" aria-expanded="${pickOpen === p.id}">Folders</button>
         <button type="button" class="ghost" data-act="rm">${cur === 'all' ? 'Delete' : 'Remove'}</button>
       </div>
@@ -841,6 +853,7 @@ $('#achips').addEventListener('click', e => {
 });
 $('#search').addEventListener('input', e => { q = e.target.value.trim(); shown = PAGE; render(); });
 $('#sort').addEventListener('change', e => { sort = e.target.value; render(); });
+$('#show').addEventListener('change', e => { show = e.target.value; shown = PAGE; render(); });
 $('#more').addEventListener('click', () => { shown += PAGE; render(); });
 
 $('#addf').addEventListener('submit', async e => {
@@ -873,6 +886,7 @@ $('#list').addEventListener('click', async e => {
   if (!p) return;
   if (b.dataset.act === 'zoom') { openLb(p); return; }
   if (b.dataset.act === 'txt') { openTxt.has(id) ? openTxt.delete(id) : openTxt.add(id); render(); return; }
+  if (b.dataset.act === 'seen') { const t = Date.now(); await putP({ ...p, seen: +p.seen > 0 ? -t : t }); render(); return; }
   if (b.dataset.act === 'pick') { pickOpen = pickOpen === id ? null : id; render(); return; }
   if (b.dataset.act === 'rm') {
     const before = { ...p };
@@ -992,7 +1006,7 @@ $('#ddel').addEventListener('click', async () => {
 });
 
 // ---------- backups (same format as the PC extension) ----------
-const dsig = p => [p.handle, p.name, p.time, p.thumb, p.av, p.w, p.h, p.video ? 1 : 0, p.lk ? 1 : 0, p.partial ? 1 : 0, String(p.text || '').length].join('|');
+const dsig = p => [p.handle, p.name, p.time, p.thumb, p.av, p.w, p.h, p.video ? 1 : 0, p.lk ? 1 : 0, p.partial ? 1 : 0, String(p.text || '').length, +p.seen || 0].join('|');
 $('#import').addEventListener('change', async e => {
   const file = e.target.files[0];
   e.target.value = '';
