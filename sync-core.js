@@ -398,14 +398,24 @@ async function lookupLink(id, p, fetchFn, pages) {
   const kind = kindOf(id), key = id.slice(id.indexOf(':') + 1);
   if (kind === 'yt') {
     const j = await getUrl(fetchFn, 'https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + key), true);
-    if (!j || typeof j !== 'object') return j;
-    const out = { title: str(j.title, 300), name: str(j.author_name, 80), site: 'YouTube', thumb: `https://i.ytimg.com/vi/${key}/hqdefault.jpg`, w: 480, h: 360, video: true };
+    const out = { site: 'YouTube', thumb: `https://i.ytimg.com/vi/${key}/hqdefault.jpg`, w: 480, h: 360, video: true };
+    if (j && typeof j === 'object') { out.title = str(j.title, 300); out.name = str(j.author_name, 80); }
+    else if (!pages) return j;   // the iPhone has nothing else to ask
     if (pages) {
-      // The video's page carries its view count (the PC can read it; the iPhone can't).
+      // The video's page carries its view count (the PC can read it; the iPhone can't), and its
+      // title and channel too, for when the embed service refuses.
       const html = await getUrl(fetchFn, 'https://www.youtube.com/watch?v=' + key, false, false, 3e6);
-      const v = typeof html === 'string' && /"videoDetails":\{[^]*?"viewCount":"(\d+)"/.exec(html.slice(0, 3e6));
-      const l = typeof html === 'string' && /"likeCount":"?(\d+)/.exec(html.slice(0, 3e6));
-      if (v) out.st = { v: +v[1], ...(l ? { l: +l[1] } : {}) };
+      if (typeof html === 'string') {
+        const d = /"videoDetails":\{[^]*?"viewCount":"(\d+)"/.exec(html), l = /"likeCount":"?(\d+)/.exec(html);
+        if (d) out.st = { v: +d[1], ...(l ? { l: +l[1] } : {}) };
+        if (!out.title) {
+          const vd = /"videoDetails":\{"videoId":"[\w-]{11}","title":"((?:[^"\\]|\\.)*)"/.exec(html), au = /"ownerChannelName":"((?:[^"\\]|\\.)*)"/.exec(html);
+          const un = s => { try { return JSON.parse('"' + s + '"'); } catch { return s; } };
+          if (vd) out.title = str(un(vd[1]), 300);
+          if (au) out.name = str(un(au[1]), 80);
+        }
+      }
+      if (!out.title && !out.st) return (j === null || html === null) ? null : 'odd';
     }
     return out;
   }
