@@ -160,7 +160,8 @@ function toBackup(s) {
 const NEW_FOLDER = '＋ New Folder…', LV = 3;
 const NEW_NAME = 'New folder from X';
 // Posts looked up since profile pictures were added carry lkv: LKV (see needsLookup).
-const LKV = 3;   // 3: counts (likes, views…) were added
+const LKV = 4;   // 3: counts (likes, views…) were added; 4: YouTube details are taken from YouTube itself
+const LKV_X = 3;   // X posts didn't change at 4
 const isNewLine = s => /^[+＋]\s*new folder/i.test(s);
 const listText = s => NEW_FOLDER + '\n' + [...new Set(Object.values(s.folders).map(f => String(f.name).replace(/[\r\n]+/g, ' ').trim()))]
   .filter(n => n && !isNewLine(n)).sort((a, b) => a.localeCompare(b)).map(n => n + '\n').join('');
@@ -326,10 +327,12 @@ const STATS = new Set(['x', 'tt', 'rd', 'yt']), DAY = 864e5;
 const wantsStats = (p, pages) => {
   const k = kindOf(p.id);
   if (!STATS.has(k) || (k !== 'x' && !pages)) return false;
-  if (!p.sa) return (+p.lkv || 0) < LKV;
+  if (!p.sa) return (+p.lkv || 0) < LKV_X;
   return Date.now() - (+p.saved || 0) < 60 * DAY && Date.now() - Math.max(+p.sa || 0, +p.lk || 0) > 7 * DAY;
 };
-const needsLookup = (p, pages) => !!p && (wantsStats(p, pages) || (kindOf(p.id) !== 'x' ? !p.lk && (!!pages || ANYWHERE.has(kindOf(p.id))) : ((!p.lk && !p.name && !p.text) || (!p.av && (+p.lkv || 0) < LKV))));
+// A YouTube video saved with the site's generic details (its logo, "YouTube") is looked up once more.
+const ytJunk = p => kindOf(p.id) === 'yt' && (+p.lkv || 0) < 4 && !/^https:\/\/i\.ytimg\.com\//.test(p.thumb || '');
+const needsLookup = (p, pages) => !!p && (wantsStats(p, pages) || ytJunk(p) || (kindOf(p.id) !== 'x' ? !p.lk && (!!pages || ANYWHERE.has(kindOf(p.id))) : ((!p.lk && !p.name && !p.text) || (!p.av && (+p.lkv || 0) < LKV_X))));
 async function enrich(M, fetchFn, budget, pages) {
   let n = 0;
   for (const id of Object.keys(M.idx)) {
@@ -350,6 +353,13 @@ async function enrich(M, fetchFn, budget, pages) {
     }
     M.posts[id] = d ? { ...mergeDetails(p, cleanPost(id, { ...d, saved: p.saved, url: kindOf(id) === 'x' ? d.url : p.url })), lk: Date.now(), lkv: LKV } : { ...p, lk: Date.now(), lkv: LKV };
     if (d && !p.handle && d.handle && kindOf(id) === 'x') M.posts[id].url = postUrl(id, d.handle);
+    // For YouTube, TikTok and Reddit the site's own answer is right: it replaces whatever the page gave
+    // when it was saved (which can be another page's title and picture on sites that don't reload).
+    if (d && typeof d === 'object' && ['yt', 'tt', 'rd'].includes(kindOf(id))) {
+      const c = cleanPost(id, { ...d, saved: p.saved, url: p.url }), q = M.posts[id];
+      for (const k of ['title', 'name', 'thumb']) if (c[k]) q[k] = c[k];
+      if (c.thumb) { if (c.w) { q.w = c.w; q.h = c.h; } else { delete q.w; delete q.h; } }
+    }
   }
   return n;
 }
