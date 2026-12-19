@@ -201,6 +201,10 @@ button:not(.ghost):not(.more):not(.f),.acts a,.f[aria-current=true],.chip[aria-p
 #mv.many .mvp,#mv.many .mvnx{display:grid}
 #mv .mvn{grid-row:2;margin:10px 0 0;min-height:1.2em;font:15px/1.3 -apple-system,system-ui,sans-serif;color:rgba(255,255,255,.85);text-align:center}
 @media (max-width:700px){#mv .mvp,#mv .mvnx{top:auto;bottom:max(18px,env(safe-area-inset-bottom,0px));margin:0}#mv .mvn{padding:0 56px}}
+.f.bin{margin-top:8px;opacity:.8}
+.binnote{margin:0 0 14px;color:var(--mute);font-size:15px}
+.binl{margin:8px 0 0;color:var(--mute);font-size:14px}
+.acts .restb{background:light-dark(rgba(52,199,89,.16),rgba(48,209,88,.18));color:light-dark(#1f8a3b,#5fd77e)}
 </style>
 </head>
 <body>
@@ -239,6 +243,7 @@ button:not(.ghost):not(.more):not(.f),.acts a,.f[aria-current=true],.chip[aria-p
         <option value="seen">Seen</option>
       </select>
       <button type="button" id="editf" class="ghost" hidden>Rename or delete</button>
+      <button type="button" id="emptyb" class="ghost danger" hidden>Empty</button>
     </div>
   </div>
   <div id="namef" class="namef" hidden></div>
@@ -716,8 +721,18 @@ async function keep(op) {
 }
 async function putF(f) { const i = folders.findIndex(x => x.id === f.id); i < 0 ? folders.push(f) : folders[i] = f; render(); return keep(() => store.setF(f)); }
 async function rmF(id) { folders = folders.filter(f => f.id !== id); render(); return keep(() => store.delF(id)); }
+// Recently deleted: a folder with a fixed id. A post left in no folder goes there, remembering the
+// folders it came from (bf) and when (da); deleted from there, it's gone for good.
+const TR = C.TRASH || 'trash', KEEP = C.KEEP_DAYS || 30;
+const isBin = p => !!p && Array.isArray(p.folders) && p.folders.length === 1 && p.folders[0] === TR;
 async function putP(p) {
-  if (!p.folders.length) return rmP(p.id);
+  const was = posts[p.id];
+  if (!p.folders.length) {
+    if (isBin(was) || !was) return rmP(p.id);
+    if (!folders.some(f => f.id === TR)) await putF({ id: TR, name: C.TRASH_NAME || 'Recently deleted', created: Date.now() });
+    p = { ...p, folders: [TR], da: Date.now(), bf: (was.folders || []).filter(f => f !== TR) };
+  } else if (p.folders.length > 1 && p.folders.includes(TR)) p = { ...p, folders: p.folders.filter(f => f !== TR) };
+  if (!isBin(p) && (p.da || p.bf)) { p = { ...p }; delete p.da; delete p.bf; }
   posts[p.id] = p; render();
   return keep(() => store.setP(p));
 }
@@ -726,7 +741,7 @@ async function rmP(id) { delete posts[id]; render(); return keep(() => store.del
 // ---------- view ----------
 const ready = () => gotF && gotP;
 const fname = id => (folders.find(f => f.id === id) || {}).name || '';
-const sorted = () => [...folders].sort((a, b) => String(a.name).localeCompare(String(b.name)));
+const sorted = () => folders.filter(f => f.id !== TR).sort((a, b) => String(a.name).localeCompare(String(b.name)));   // not Recently deleted
 const valid = p => (p.folders || []).filter(f => folders.some(x => x.id === f));
 const newId = C.newId;
 
@@ -756,7 +771,8 @@ function fmt(t) {
 
 function view() {
   let l = Object.values(posts).filter(p => valid(p).length);
-  if (cur !== 'all') l = l.filter(p => p.folders.includes(cur));
+  if (cur === TR) return l.filter(isBin).sort((a, b) => (+b.da || 0) - (+a.da || 0));
+  l = cur === 'all' ? l.filter(p => !isBin(p)) : l.filter(p => p.folders.includes(cur));
   if (show !== 'all') l = l.filter(p => (+p.seen > 0) === (show === 'seen'));
   if (from !== 'all') l = l.filter(p => kindOf(p.id) === from);
   if (q) {
@@ -782,7 +798,7 @@ function render() {
   for (const p of Object.values(posts)) {
     const v = valid(p);
     if (!v.length) continue;
-    counts.all++;
+    if (!isBin(p)) counts.all++;
     for (const f of v) counts[f] = (counts[f] || 0) + 1;
   }
   // Folders made from the Share shortcut ("New folder from X"): ask for a name.
@@ -793,14 +809,17 @@ function render() {
   $('#achips').innerHTML = fl.map(f => `<button type="button" class="chip" data-a="${esc(f.id)}" aria-pressed="${addSel.has(f.id)}">${esc(f.name)}</button>`).join('')
     + `<button type="button" class="chip add" data-a="+">New folder</button>`;
 
-  $('#folders').innerHTML = [['all', 'All saved'], ...fl.map(f => [f.id, f.name])]
-    .map(([id, nm]) => `<button type="button" class="f" data-f="${esc(id)}" aria-current="${cur === id}">${esc(nm)}<span>${counts[id] || 0}</span></button>`).join('')
+  if (cur === TR && !counts[TR]) cur = 'all';
+  $('#folders').innerHTML = [['all', 'All saved'], ...fl.map(f => [f.id, f.name]), ...(counts[TR] ? [[TR, C.TRASH_NAME || 'Recently deleted']] : [])]
+    .map(([id, nm]) => `<button type="button" class="f${id === TR ? ' bin' : ''}" data-f="${esc(id)}" aria-current="${cur === id}">${esc(nm)}<span>${counts[id] || 0}</span></button>`).join('')
     + `<button type="button" id="newf" class="ghost">New folder</button>`;
 
   $('#cur').textContent = cur === 'all' ? 'All saved' : fname(cur);
-  $('#editf').hidden = cur === 'all';
+  $('#editf').hidden = cur === 'all' || cur === TR;
+  $('#emptyb').hidden = cur !== TR;
 
   const L = $('#list');
+  if (ready() && !tidied) setTimeout(tidyBin, 0);
   if (!ready()) {
     L.innerHTML = `<div class="empty"><b>${slow ? 'Still connecting' : 'Loading your folders'}</b>${slow ? 'Your folders will show up as soon as the connection comes through.' : 'One moment.'}</div>`;
     $('#count').textContent = '';
@@ -810,10 +829,12 @@ function render() {
   const l = view();
   const total = cur === 'all' ? counts.all : (counts[cur] || 0);
   $('#count').textContent = `${total} post${total === 1 ? '' : 's'}` + (q ? ` · ${l.length} match${l.length === 1 ? '' : 'es'}` : '');
-  if (!counts.all) {
+  if (!counts.all && cur !== TR) {
     L.innerHTML = folders.length
       ? `<div class="empty"><b>Nothing saved yet</b>In the X app, tap Share on a post, then Copy link. Paste it in the box at the top, pick a folder and tap Save.</div>`
       : `<div class="empty"><b>Start with a folder</b>Tap New folder at the top, then paste a post link from X. Or load a backup file from your PC at the bottom of this page.</div>`;
+  } else if (cur === TR) {
+    L.innerHTML = `<p class="binnote">Deleted posts stay here for ${KEEP} days, then they're removed for good.</p>` + l.slice(0, shown).map(card).join('');
   } else if (!l.length) {
     L.innerHTML = `<div class="empty"><b>${q ? 'No matches' : 'This folder is empty'}</b>${q ? 'Try a different word.' : 'Paste a post link at the top and pick this folder.'}</div>`;
   } else {
@@ -888,22 +909,52 @@ function card(p) {
       ${textBlock(p)}
       ${statsLine(kind, p)}
       ${big}
-      ${others.length ? `<div class="tags">${others.map(f => `<span>${esc(fname(f))}</span>`).join('')}</div>` : ''}
+      ${isBin(p) ? binLine(p) : others.length ? `<div class="tags">${others.map(f => `<span>${esc(fname(f))}</span>`).join('')}</div>` : ''}
       <div class="acts">
         <a href="${esc(url)}" target="_blank" rel="noopener">${kind === 'w' ? 'Open page' : 'Open on ' + KINDS[kind]}</a>
-        <button type="button" class="ghost seenb" data-act="seen" aria-pressed="${seen}">${seen ? '✓ Seen' : 'Mark seen'}</button>
+        ${isBin(p) ? `<button type="button" class="ghost restb" data-act="restore">Restore</button>
+        <button type="button" class="ghost danger" data-act="forgood">Delete now</button>` : `<button type="button" class="ghost seenb" data-act="seen" aria-pressed="${seen}">${seen ? '✓ Seen' : 'Mark seen'}</button>
         <button type="button" class="ghost" data-act="pick" aria-expanded="${pickOpen === p.id}">Folders</button>
-        <button type="button" class="ghost" data-act="rm">${cur === 'all' ? 'Delete' : 'Remove'}</button>
+        <button type="button" class="ghost" data-act="rm">${cur === 'all' ? 'Delete' : 'Remove'}</button>`}
       </div>
     </div>
     ${pick}
   </article>`;
 }
 
+// In Recently deleted: when, how long it stays, and the folders it will go back to.
+function binLine(p) {
+  const left = Math.max(0, Math.ceil(((+p.da || Date.now()) + KEEP * 864e5 - Date.now()) / 864e5));
+  const was = (p.bf || []).map(fname).filter(Boolean);
+  return `<p class="binl">Deleted ${esc(fmt(p.da))} · ${left === 0 ? 'removed today' : left === 1 ? '1 day left' : left + ' days left'}${was.length ? ` · was in ${esc(was.join(', '))}` : ''}</p>`;
+}
+// Back into the folders it came from (those still there), or Inbox if none are left.
+async function restoreBin(p) {
+  let to = (p.bf || []).filter(f => f !== TR && folders.some(x => x.id === f));
+  if (!to.length) {
+    let f = folders.find(x => x.id !== TR && String(x.name).toLowerCase() === 'inbox');
+    if (!f) { f = { id: newId(), name: 'Inbox', created: Date.now() }; await putF(f); }
+    to = [f.id];
+  }
+  await putP({ ...p, folders: to });
+  return to;
+}
+// Once a session: clear what's past its days, and bring back posts filed again elsewhere.
+let tidied = false;
+async function tidyBin() {
+  if (tidied || !ready()) return;
+  tidied = true;
+  for (const p of Object.values(posts)) {
+    if (!(p.folders || []).includes(TR)) continue;
+    if (p.folders.length > 1) await putP({ ...p });
+    else if (+p.da > 0 && Date.now() - p.da > KEEP * 864e5) await rmP(p.id);
+  }
+}
 function say(t) { $('#msg').textContent = t; }
 let tt = 0;
 function toast(t, u) {
   undo = u;
+  $('#undo').hidden = !u;
   $('#toastt').textContent = t;
   $('#toast').hidden = false;
   clearTimeout(tt);
@@ -971,12 +1022,14 @@ $('#list').addEventListener('click', async e => {
   if (b.dataset.act === 'txt') { openTxt.has(id) ? openTxt.delete(id) : openTxt.add(id); render(); return; }
   if (b.dataset.act === 'seen') { const t = Date.now(); await putP({ ...p, seen: +p.seen > 0 ? -t : t }); render(); return; }
   if (b.dataset.act === 'pick') { pickOpen = pickOpen === id ? null : id; render(); return; }
+  if (b.dataset.act === 'restore') { const to = await restoreBin(p); toast('Restored to ' + to.map(fname).filter(Boolean).join(', '), null); return; }
+  if (b.dataset.act === 'forgood') { if (confirm("Delete this post for good? This can't be undone.")) await rmP(id); return; }
   if (b.dataset.act === 'rm') {
     const before = { ...p };
     const after = cur === 'all' ? [] : valid(p).filter(f => f !== cur);
     const removed = valid(p).filter(f => !after.includes(f));
     await putP({ ...p, folders: after });
-    toast(after.length ? `Removed from ${fname(cur)}` : 'Post deleted', () => restore(before, removed));
+    toast(after.length ? `Removed from ${fname(cur)}` : 'Moved to Recently deleted', () => restore(before, removed));
   }
 });
 $('#list').addEventListener('change', async e => {
@@ -989,7 +1042,7 @@ $('#list').addEventListener('change', async e => {
   const before = { ...p };
   if (!s.size) pickOpen = null;
   await putP({ ...p, folders: [...s] });
-  if (!s.size) toast('Post deleted', () => restore(before, [c.dataset.pf]));
+  if (!s.size) toast('Moved to Recently deleted', () => restore(before, [c.dataset.pf]));
 });
 // A picture that won't load: try the address as saved, then hide the picture.
 $('#list').addEventListener('error', e => {
@@ -1117,6 +1170,11 @@ function openDlg(id, forAdd, naming) {
   $('#fname').focus();
 }
 $('#editf').addEventListener('click', () => openDlg(cur));
+$('#emptyb').addEventListener('click', async () => {
+  const l = Object.values(posts).filter(isBin);
+  if (!l.length || !confirm(`Delete ${l.length} post${l.length === 1 ? '' : 's'} in Recently deleted for good? This can't be undone.`)) return;
+  for (const p of l) await rmP(p.id);
+});
 $('#dcancel').addEventListener('click', () => $('#dlg').close());
 $('#dform').addEventListener('submit', async e => {
   e.preventDefault();
@@ -1163,11 +1221,11 @@ $('#ddel').addEventListener('click', async () => {
   await rmF(fid);
   cur = 'all';
   render();
-  say(`Folder deleted${gone ? `, along with ${gone} post${gone === 1 ? '' : 's'} that were only in it` : ''}.`);
+  say(`Folder deleted${gone ? `. ${gone} post${gone === 1 ? ' that was' : 's that were'} only in it went to Recently deleted` : ''}.`);
 });
 
 // ---------- backups (same format as the PC extension) ----------
-const dsig = p => [p.handle, p.name, p.time, p.thumb, p.av, p.w, p.h, p.video ? 1 : 0, p.lk ? 1 : 0, p.partial ? 1 : 0, String(p.text || '').length, +p.seen || 0, +p.sa || 0].join('|');
+const dsig = p => [p.handle, p.name, p.time, p.thumb, p.av, p.w, p.h, p.video ? 1 : 0, p.lk ? 1 : 0, p.partial ? 1 : 0, String(p.text || '').length, +p.seen || 0, +p.sa || 0, ...(+p.da > 0 ? ['bin' + p.da] : [])].join('|');
 $('#import').addEventListener('change', async e => {
   const file = e.target.files[0];
   e.target.value = '';

@@ -125,6 +125,11 @@ function cleanPost(id, p) {
   // Counts (views, likes, reposts, comments, saves, quotes) and when they were read.
   const st = cleanStats(p.st);
   if (st && +p.sa > 0) { out.st = st; out.sa = Math.round(+p.sa); }
+  // In Recently deleted: when it went there (da), and the folders it came from (bf), to restore it.
+  if (+p.da > 0) {
+    out.da = Math.round(+p.da);
+    out.bf = (Array.isArray(p.bf) ? p.bf : []).map(String).filter(f => f && f !== TRASH && f.length <= 40).slice(0, 50);
+  }
   return out;
 }
 
@@ -163,14 +168,14 @@ const NEW_NAME = 'New folder from X';
 const LKV = 4;   // 3: counts (likes, views…) were added; 4: YouTube details are taken from YouTube itself
 const LKV_X = 3;   // X posts didn't change at 4
 const isNewLine = s => /^[+＋]\s*new folder/i.test(s);
-const listText = s => NEW_FOLDER + '\n' + [...new Set(Object.values(s.folders).map(f => String(f.name).replace(/[\r\n]+/g, ' ').trim()))]
+const listText = s => NEW_FOLDER + '\n' + [...new Set(Object.values(s.folders).filter(f => f.id !== TRASH).map(f => String(f.name).replace(/[\r\n]+/g, ' ').trim()))]
   .filter(n => n && !isNewLine(n)).sort((a, b) => a.localeCompare(b)).map(n => n + '\n').join('');
 
 // What matters for "did anything change": folder names, which folders each post is in, and its details.
 const dh = p => p ? [String(p.text || '').length, p.name || '', p.handle || '', p.time || '', p.thumb || '', p.partial ? 1 : 0, p.video ? 1 : 0, p.lk ? 1 : 0, p.w || 0,
   // Whether there's a profile picture, and whether it was looked up under the current rules: flags, not
   // the link itself, so two devices holding different links to the same picture don't keep swapping them.
-  p.av ? 1 : 0, (+p.lkv || 0) >= LKV ? 1 : 0, +p.seen || 0, p.title || '', p.site || '', +p.sa || 0].join('|') : '';
+  p.av ? 1 : 0, (+p.lkv || 0) >= LKV ? 1 : 0, +p.seen || 0, p.title || '', p.site || '', +p.sa || 0, ...(+p.da > 0 ? ['bin' + p.da] : [])].join('|') : '';   // bin: only when there, so nothing else changes
 function snap(s) {
   const f = {}, p = {};
   for (const id of Object.keys(s.folders)) f[id] = s.folders[id].name;
@@ -201,7 +206,50 @@ function mergeDetails(a, b) {
   if ((+b.sa || 0) > (+a.sa || 0) && b.st) { m.st = b.st; m.sa = b.sa; } else if (a.st) { m.st = a.st; m.sa = a.sa; } else { delete m.st; delete m.sa; }
   const as = +a.seen || 0, bs = +b.seen || 0;
   if (as || bs) m.seen = Math.abs(bs) > Math.abs(as) ? bs : as;
+  // The latest move to Recently deleted wins (with the folders it came from).
+  if ((+b.da || 0) > (+a.da || 0)) { m.da = b.da; m.bf = b.bf || []; } else if (+a.da > 0) { m.da = a.da; m.bf = a.bf || []; } else { delete m.da; delete m.bf; }
   return m;
+}
+
+// ---------- Recently deleted ----------
+// A folder like any other (so an older version just shows it as a folder called "Recently deleted"),
+// with a fixed id. Deleting a post moves it there; after KEEP_DAYS it's removed for good.
+const TRASH = 'trash', TRASH_NAME = 'Recently deleted', KEEP_DAYS = 30;
+const binned = (S, id) => Array.isArray(S.idx[id]) && S.idx[id].length === 1 && S.idx[id][0] === TRASH;
+// Tidy a state after it changed: a post that is in Recently deleted and also in a real folder (deleted
+// on one device while filed on another) is back; one there longer than KEEP_DAYS goes for good.
+function tidyBin(S, now) {
+  now = now || Date.now();
+  let changed = false;
+  for (const id of Object.keys(S.idx)) {
+    const f = S.idx[id];
+    if (!Array.isArray(f)) continue;
+    if (!f.includes(TRASH)) {
+      // Out of the bin (restored on another device): no bin marks left behind.
+      const p = S.posts[id];
+      if (p && (p.da || p.bf)) { delete p.da; delete p.bf; changed = true; }
+      continue;
+    }
+    const p = S.posts[id];
+    if (f.length > 1) {
+      S.idx[id] = f.filter(x => x !== TRASH);
+      if (p) { delete p.da; delete p.bf; }
+      changed = true;
+    } else if (!p || !(+p.da > 0)) {
+      // There without a delete date: filed there by hand (by an older version, where it's just a folder).
+      // Never deleted, so it isn't counted down: it goes to Inbox instead.
+      let inbox = Object.values(S.folders).find(x => x.id !== TRASH && String(x.name).toLowerCase() === 'inbox');
+      if (!inbox) { inbox = { id: newId(), name: 'Inbox', created: now }; S.folders[inbox.id] = inbox; }
+      S.idx[id] = [inbox.id];
+      changed = true;
+    } else if (now - p.da > KEEP_DAYS * 864e5) {
+      delete S.idx[id]; delete S.posts[id]; changed = true;
+    }
+  }
+  if (Object.values(S.idx).some(f => f.includes(TRASH)) && !own(S.folders, TRASH)) {
+    S.folders[TRASH] = { id: TRASH, name: TRASH_NAME, created: now }; changed = true;
+  }
+  return changed;
 }
 
 // Without a last-sync snapshot, a folder here that only matches a folder there by name (made on each
@@ -209,9 +257,9 @@ function mergeDetails(a, b) {
 function sameNames(L, R) {
   const taken = new Set(Object.keys(L.folders)), map = {};
   for (const id of Object.keys(L.folders)) {
-    if (own(R.folders, id)) continue;
+    if (own(R.folders, id) || id === TRASH) continue;   // Recently deleted is never matched by name, either way
     const name = String(L.folders[id].name).toLowerCase();
-    const hit = Object.keys(R.folders).find(r => !taken.has(r) && String(R.folders[r].name).toLowerCase() === name);
+    const hit = Object.keys(R.folders).find(r => r !== TRASH && !taken.has(r) && String(R.folders[r].name).toLowerCase() === name);
     if (hit) { map[id] = hit; taken.add(hit); }
   }
   if (!Object.keys(map).length) return L;
@@ -268,9 +316,9 @@ function applyInbox(M, items, now) {
     const fids = [];
     // A name that isn't one of your folders yet is the one typed in the shortcut: that's the new folder.
     // Without one, a fresh "New folder from X" (named so the apps can spot it and ask for a name).
-    const typed = it.names.some(n => !Object.values(M.folders).some(x => String(x.name).toLowerCase() === n.toLowerCase()));
+    const typed = it.names.some(n => !Object.values(M.folders).some(x => x.id !== TRASH && String(x.name).toLowerCase() === n.toLowerCase()));
     if (it.nf && !typed) {
-      const taken = new Set(Object.values(M.folders).map(x => String(x.name).toLowerCase()));
+      const taken = new Set(Object.values(M.folders).filter(x => x.id !== TRASH).map(x => String(x.name).toLowerCase()));
       let name = NEW_NAME;
       for (let n = 2; taken.has(name.toLowerCase()); n++) name = NEW_NAME + ' ' + n;
       const f = { id: newId(), name, created: now };
@@ -278,7 +326,7 @@ function applyInbox(M, items, now) {
       fids.push(f.id);
     }
     for (const name of it.names.length || it.nf ? it.names : ['Inbox']) {
-      let f = Object.values(M.folders).find(x => String(x.name).toLowerCase() === name.toLowerCase());
+      let f = Object.values(M.folders).find(x => x.id !== TRASH && String(x.name).toLowerCase() === name.toLowerCase());   // never into Recently deleted
       if (!f) { f = { id: newId(), name, created: now }; M.folders[f.id] = f; }
       fids.push(f.id);
     }
@@ -616,6 +664,7 @@ async function syncNow(ad, opts = {}) {
       catch (err) { if (err.status !== 404) throw err; }
     }
     applyInbox(M, items, Date.now());
+    tidyBin(M, Date.now());
     if (previews) await enrich(M, fetchFn, budget, opts.pages);
 
     let head = commit;
@@ -667,7 +716,7 @@ function sync(ad, opts) {
   return running;
 }
 
-const PF = { RX, KINDS, kindOf, isId, parseLink, pageInfo, lookupLink, MAX_TEXT, NEW_FOLDER, NEW_NAME, empty, cleanPost, fromBackup, toBackup, listText, snap, fp, merge, mergeDetails, parseInbox, applyInbox, lookup, needsLookup, enrich, describe, validRepo, validKey, cleanKey, sync, syncNow, newId };
+const PF = { RX, KINDS, kindOf, isId, parseLink, pageInfo, lookupLink, MAX_TEXT, NEW_FOLDER, NEW_NAME, empty, cleanPost, fromBackup, toBackup, listText, snap, fp, merge, mergeDetails, parseInbox, applyInbox, lookup, needsLookup, enrich, describe, validRepo, validKey, cleanKey, sync, syncNow, newId, TRASH, TRASH_NAME, KEEP_DAYS, tidyBin, binned };
 // Everything to show in the viewer for a post, looked up when it's opened (nothing is stored):
 // X: every photo, and videos/GIFs as a playable MP4 (the best one up to 1280 wide); YouTube: its
 // player. null: nothing playable here (open it on the site); undefined: couldn't reach the look-up.
