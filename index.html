@@ -119,6 +119,11 @@ a.media{cursor:pointer}
 .nfrow button{flex:none}
 .empty b{display:block;color:var(--ink);font-size:20px;font-weight:600;margin-bottom:6px}
 #more{display:block;margin:16px auto 0}
+.seenhead{display:flex;align-items:center;gap:8px;width:100%;margin:0;padding:18px 16px 10px;background:none;border:0;border-top:.5px solid var(--hair);color:var(--mute);font:inherit;font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;text-align:left;-webkit-tap-highlight-color:transparent}
+.seenhead .n{font-weight:600;opacity:.8}
+.seenhead .chev{width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s}
+.seenhead[aria-expanded="true"] .chev{transform:rotate(45deg)}
+.allseen{margin:0;padding:16px;color:var(--mute);font-size:15px}
 #more[hidden]{display:none}
 footer{padding-block:4px max(28px,env(safe-area-inset-bottom,0px));display:grid;gap:14px}
 .fin{width:100%;max-width:1240px;margin:0 auto;display:grid;gap:10px;padding:16px;background:var(--card);border-radius:18px;box-shadow:0 .5px 0 var(--hair)}
@@ -786,8 +791,12 @@ function view() {
     views: (a, b) => statOf(b, 'v') - statOf(a, 'v') || (b.saved || 0) - (a.saved || 0),
     likes: (a, b) => statOf(b, 'l') - statOf(a, 'l') || (b.saved || 0) - (a.saved || 0)
   }[sort];
-  return l.sort(by);
+  l.sort(by);
+  // Showing everything: posts you've seen go in their own section, after the rest.
+  if (show === 'all') l = [...l.filter(p => !(+p.seen > 0)), ...l.filter(p => +p.seen > 0)];
+  return l;
 }
+let seenOpen = localStorage.getItem('pf-seen-open') !== '0';   // the Seen section folded or not
 
 function render() {
   prevOn = !!core && cfgNow().previews !== false;
@@ -837,6 +846,17 @@ function render() {
     L.innerHTML = `<p class="binnote">Deleted posts stay here for ${KEEP} days, then they're removed for good.</p>` + l.slice(0, shown).map(card).join('');
   } else if (!l.length) {
     L.innerHTML = `<div class="empty"><b>${q ? 'No matches' : 'This folder is empty'}</b>${q ? 'Try a different word.' : 'Paste a post link at the top and pick this folder.'}</div>`;
+  } else if (show === 'all') {
+    const fresh = l.filter(p => !(+p.seen > 0)), seen = l.length - fresh.length;
+    const list = seenOpen ? l : fresh, part = list.slice(0, shown);
+    let html = fresh.length ? part.slice(0, fresh.length).map(card).join('') : `<p class="allseen">You've seen everything here.</p>`;
+    if (seen && (!seenOpen || part.length >= fresh.length)) {
+      html += `<button type="button" class="seenhead" data-act="seenhead" aria-expanded="${seenOpen}"><span class="chev"></span>Seen <span class="n">${seen}</span></button>`;
+      if (seenOpen) html += part.slice(fresh.length).map(card).join('');
+    }
+    L.innerHTML = html;
+    $('#more').hidden = list.length <= shown;
+    return;
   } else {
     L.innerHTML = l.slice(0, shown).map(card).join('');
   }
@@ -1010,6 +1030,7 @@ $('#addf').addEventListener('submit', async e => {
 $('#list').addEventListener('click', async e => {
   const b = e.target.closest('button[data-act]');
   if (!b) return;
+  if (b.dataset.act === 'seenhead') { seenOpen = !seenOpen; localStorage.setItem('pf-seen-open', seenOpen ? '1' : '0'); render(); return; }
   const id = b.closest('.post').dataset.id, p = posts[id];
   if (!p) return;
   if (b.dataset.act === 'zoom') { openLb(p); return; }
