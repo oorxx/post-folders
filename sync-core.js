@@ -668,6 +668,42 @@ function sync(ad, opts) {
 }
 
 const PF = { RX, KINDS, kindOf, isId, parseLink, pageInfo, lookupLink, MAX_TEXT, NEW_FOLDER, NEW_NAME, empty, cleanPost, fromBackup, toBackup, listText, snap, fp, merge, mergeDetails, parseInbox, applyInbox, lookup, needsLookup, enrich, describe, validRepo, validKey, cleanKey, sync, syncNow, newId };
+// Everything to show in the viewer for a post, looked up when it's opened (nothing is stored):
+// X: every photo, and videos/GIFs as a playable MP4 (the best one up to 1280 wide); YouTube: its
+// player. null: nothing playable here (open it on the site); undefined: couldn't reach the look-up.
+PF.bestMp4 = function bestMp4(m) {
+  const all = [...(m.formats || []), ...(m.variants || [])]
+    .filter(f => f && /^https:\/\/video\.twimg\.com\//.test(f.url || '') && /\.mp4(\?|$)/.test(f.url) && (f.container === 'mp4' || /mp4/.test(f.content_type || '') || !f.container));
+  const wide = u => { const x = /\/(\d+)x(\d+)\//.exec(u); return x ? +x[1] : 0; };
+  all.sort((a, b) => (+b.bitrate || 0) - (+a.bitrate || 0));
+  const fit = all.find(f => wide(f.url) <= 1280 && wide(f.url) > 0) || all[all.length - 1];
+  return fit ? fit.url : (/^https:\/\/video\.twimg\.com\/.*\.mp4/.test(m.url || '') ? m.url : '');
+};
+PF.mediaOf = async function mediaOf(fetchFn, id) {
+  const kind = PF.kindOf(id);
+  if (kind === 'yt') {
+    const v = String(id).slice(3);
+    if (!/^[\w-]{6,20}$/.test(v)) return null;
+    return [{ type: 'yt', v, src: 'https://www.youtube-nocookie.com/embed/' + v + '?autoplay=1&playsinline=1&rel=0', w: 16, h: 9 }];
+  }
+  if (kind !== 'x') return null;
+  let j = null;
+  try { j = await (await fetchFn(FX + id, { headers: { Accept: 'application/json' } })).json(); } catch { return undefined; }
+  const t = j && j.tweet;
+  if (!t) return undefined;
+  const list = (t.media && Array.isArray(t.media.all)) ? t.media.all : [];
+  const out = [];
+  for (const m of list) {
+    if (!m) continue;
+    const w = +m.width || 0, h = +m.height || 0;
+    if (m.type === 'photo') { const u = pbs(m.url); if (u) out.push({ type: 'photo', src: u, w, h }); }
+    else if (m.type === 'video' || m.type === 'gif') {
+      const src = PF.bestMp4(m);
+      if (src) out.push({ type: m.type, src, poster: pbs(m.thumbnail_url) || '', w, h });
+    }
+  }
+  return out.length ? out : null;
+};
 if (typeof module === 'object' && module.exports) module.exports = PF;
 else root.PF = PF;
 })(typeof self !== 'undefined' ? self : globalThis);

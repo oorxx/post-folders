@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- X's video server refuses requests that name another site, so this page names none (YouTube's player, which needs it, gets it on its own frame). -->
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>My post folders</title>
 <meta name="description" content="Private bookmark folders for posts from X, kept in step with your PC.">
@@ -179,6 +181,26 @@ dialog h3{margin:0 0 14px;font-size:18px;font-weight:600}
 /* Soft colour per action, so each is easy to tell apart at a glance */:root{--t-orange:light-dark(#b35c00,#ffb340);--t-orange-bg:light-dark(rgba(255,149,0,.13),rgba(255,159,10,.16));  --t-blue:light-dark(#0a6fc2,#6cc4ff);--t-blue-bg:light-dark(rgba(10,111,194,.11),rgba(108,196,255,.15));  --t-red:light-dark(#c4332b,#ff8a80);--t-red-bg:light-dark(rgba(255,59,48,.09),rgba(255,69,58,.13));  --t-green:light-dark(#1f7a3a,#7ee29b);--t-green-bg:light-dark(rgba(52,199,89,.12),rgba(48,209,88,.15));  --t-pink:light-dark(#b0306a,#ff8fbf);--t-pink-bg:light-dark(rgba(255,45,135,.1),rgba(255,55,140,.15));  --t-lilac:light-dark(#6a4bc4,#c3b1ff);--t-lilac-bg:light-dark(rgba(120,90,230,.1),rgba(150,120,255,.16))}.acts button[data-act=seen]{background:var(--t-orange-bg);color:var(--t-orange)}.acts button[data-act=seen][aria-pressed=true]{background:var(--t-orange);color:light-dark(#fff,#1c1200);font-weight:600}.acts button[data-act=pick]{background:var(--t-blue-bg);color:var(--t-blue)}.acts button[data-act=rm]{background:var(--t-red-bg);color:var(--t-red)}.acts button[data-act=copy]{background:var(--t-green-bg);color:var(--t-green)}.acts button[data-act=play]{background:var(--t-pink-bg);color:var(--t-pink)}.acts button[data-act]:hover{filter:brightness(1.12) saturate(1.1)}.tags span{background:var(--t-lilac-bg);color:var(--t-lilac)}/* Seen posts: an orange edge, and only slightly faded, so they stay readable */.post.seen{box-shadow:inset 3px 0 0 var(--t-orange)}.post.seen>*{opacity:.72}
 .stats{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0 2px;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}.stats b{font-weight:600;color:var(--ink)}.stats .s-l b{color:light-dark(#c4335a,#ff8fab)}.stats .s-v b{color:light-dark(#0a6fc2,#7cc8ff)}.stats .s-r b{color:light-dark(#1f7a3a,#7ee29b)}
 button:not(.ghost):not(.more):not(.f),.acts a,.f[aria-current=true],.chip[aria-pressed=true]{-webkit-backdrop-filter:blur(14px) saturate(1.6);backdrop-filter:blur(14px) saturate(1.6);box-shadow:inset 0 0 0 .5px light-dark(rgba(0,0,0,.08),rgba(255,255,255,.16))}
+#mv{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:max(64px,calc(env(safe-area-inset-top,0px) + 56px)) max(12px,env(safe-area-inset-right,0px)) max(28px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));border:0;border-radius:0;background:rgba(10,10,12,.82);-webkit-backdrop-filter:blur(30px) saturate(160%);backdrop-filter:blur(30px) saturate(160%);color:#fff;box-shadow:none;box-sizing:border-box}
+#mv[open]{display:grid;grid-template-rows:1fr auto;place-items:center;animation:mvfade .2s ease-out}
+#mv::backdrop{background:none}
+@keyframes mvfade{from{opacity:0}}
+#mv .mvs{grid-row:1;width:100%;height:100%;min-height:0;display:grid;place-items:center}
+#mv .mvs>*{display:block;max-width:100%;max-height:100%;border:0;border-radius:14px;background:#000;box-shadow:0 20px 60px rgba(0,0,0,.45);object-fit:contain}
+#mv .mvs>img{background:none}
+#mv .mvs>iframe{width:min(100%,calc((100vh - 140px) * 16 / 9));height:auto;aspect-ratio:16/9}
+#mv .mvs>video{width:auto;height:auto}
+#mv .mvbar{position:absolute;top:max(12px,env(safe-area-inset-top,0px));left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));display:flex;align-items:center;gap:10px}
+#mv .mvc{font:600 14px/1 -apple-system,system-ui,sans-serif;color:rgba(255,255,255,.8);font-variant-numeric:tabular-nums}
+#mv .mvo{margin-left:auto;color:#fff;text-decoration:none;font:600 14px/1 -apple-system,system-ui,sans-serif;padding:11px 14px;border-radius:9999px;background:rgba(255,255,255,.14);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+#mv .mvx,#mv .mvp,#mv .mvnx{width:40px;height:40px;min-height:40px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;color:#fff;background:rgba(255,255,255,.14);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);cursor:pointer}
+#mv .mvx:hover,#mv .mvp:hover,#mv .mvnx:hover,#mv .mvo:hover{background:rgba(255,255,255,.24)}
+#mv .mvp,#mv .mvnx{position:absolute;top:50%;margin-top:-20px;display:none}
+#mv .mvp{left:max(10px,env(safe-area-inset-left,0px))}
+#mv .mvnx{right:max(10px,env(safe-area-inset-right,0px))}
+#mv.many .mvp,#mv.many .mvnx{display:grid}
+#mv .mvn{grid-row:2;margin:10px 0 0;min-height:1.2em;font:15px/1.3 -apple-system,system-ui,sans-serif;color:rgba(255,255,255,.85);text-align:center}
+@media (max-width:700px){#mv .mvp,#mv .mvnx{top:auto;bottom:max(18px,env(safe-area-inset-bottom,0px));margin:0}#mv .mvn{padding:0 56px}}
 </style>
 </head>
 <body>
@@ -272,6 +294,14 @@ button:not(.ghost):not(.more):not(.f),.acts a,.f[aria-current=true],.chip[aria-p
 <dialog id="lb" aria-label="Picture">
   <button type="button" id="lbx" aria-label="Close"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M1 1l12 12M13 1L1 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
   <img id="lbimg" alt="Picture from the post">
+</dialog>
+
+<dialog id="mv" aria-label="Pictures and video">
+  <div class="mvbar"><span class="mvc"></span><a class="mvo" target="_blank" rel="noopener">Open on the site</a><button type="button" class="mvx" aria-label="Close"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M1 1l12 12M13 1L1 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+  <button type="button" class="mvp" aria-label="Previous"><svg width="12" height="20" viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2L2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <div class="mvs"></div>
+  <button type="button" class="mvnx" aria-label="Next"><svg width="12" height="20" viewBox="0 0 12 20" aria-hidden="true"><path d="M2 2l8 8-8 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <p class="mvn" role="status"></p>
 </dialog>
 
 <script src="sync-core.js"></script>
@@ -827,6 +857,7 @@ const ratio = p => p.w > 0 && p.h > 0 ? Math.min(2, Math.max(.8, p.w / p.h)).toF
 function media(p, url) {
   if (kindOf(p.id) !== 'x') {
     if (!/^https:\/\//.test(p.thumb || '') || noPic.has(p.id)) return '';
+    if (kindOf(p.id) === 'yt') return `<button type="button" class="media" data-act="view" style="aspect-ratio:${ratio(p)}" aria-label="Play the video"><img src="${esc(p.thumb)}" loading="lazy" decoding="async" alt=""><span class="play" aria-hidden="true"></span></button>`;
     return `<a class="media" href="${esc(url)}" target="_blank" rel="noopener" style="aspect-ratio:${ratio(p)}"><img src="${esc(p.thumb)}" loading="lazy" decoding="async" alt="">${p.video ? '<span class="play" aria-hidden="true"></span>' : ''}</a>`;
   }
   if (!/^https:\/\/pbs\.twimg\.com\//.test(p.thumb || '')) return '';
@@ -834,8 +865,8 @@ function media(p, url) {
   const img = `<img src="${esc(s || p.thumb)}"${s ? ` srcset="${esc(s)} 680w, ${esc(m)} 1200w" sizes="(max-width: 700px) 100vw, 560px"` : ''} loading="lazy" decoding="async" alt="">`;
   const st = `style="aspect-ratio:${ratio(p)}"`;
   return p.video
-    ? `<a class="media" href="${esc(url)}" target="_blank" rel="noopener" ${st} aria-label="Play the video on X">${img}<span class="play" aria-hidden="true"></span></a>`
-    : `<button type="button" class="media" data-act="zoom" ${st} aria-label="Show the picture full size">${img}</button>`;
+    ? `<button type="button" class="media" data-act="view" ${st} aria-label="Play the video">${img}<span class="play" aria-hidden="true"></span></button>`
+    : `<button type="button" class="media" data-act="view" ${st} aria-label="Show the pictures full size">${img}</button>`;
 }
 
 function card(p) {
@@ -931,6 +962,12 @@ $('#list').addEventListener('click', async e => {
   const id = b.closest('.post').dataset.id, p = posts[id];
   if (!p) return;
   if (b.dataset.act === 'zoom') { openLb(p); return; }
+  if (b.dataset.act === 'view') {
+    const url = /^https?:\/\//.test(p.url || '') ? p.url : `https://x.com/i/web/status/${id}`;
+    const first = kindOf(id) === 'x' && !p.video && p.thumb ? { type: 'photo', src: pic(p.thumb, 'large') || p.thumb, w: +p.w || 0, h: +p.h || 0 } : null;
+    MV.openFor(id, url, first);
+    return;
+  }
   if (b.dataset.act === 'txt') { openTxt.has(id) ? openTxt.delete(id) : openTxt.add(id); render(); return; }
   if (b.dataset.act === 'seen') { const t = Date.now(); await putP({ ...p, seen: +p.seen > 0 ? -t : t }); render(); return; }
   if (b.dataset.act === 'pick') { pickOpen = pickOpen === id ? null : id; render(); return; }
@@ -975,6 +1012,83 @@ function openLb(p) {
   $('#lbimg').src = pic(p.thumb, 'large') || p.thumb;
   $('#lb').showModal();
 }
+// Media viewer: every picture of a post, and its video played right here. What a post holds is looked
+// up when it's opened (PF.mediaOf), so nothing new is stored or synced.
+// Set up on first use, so the page never depends on it to load.
+let mv0 = null;
+const MV = { openFor: (...a) => (mv0 || (mv0 = makeMV())).openFor(...a) };
+function makeMV() {
+  const d = document.getElementById('mv'), q = s => d.querySelector(s);
+  const stage = q('.mvs'), cnt = q('.mvc'), note = q('.mvn'), open = q('.mvo');
+  let items = [], at = 0, token = 0;
+  function show() {
+    stage.textContent = '';
+    const m = items[at];
+    cnt.textContent = items.length > 1 ? (at + 1) + ' / ' + items.length : '';
+    d.classList.toggle('many', items.length > 1);
+    if (!m) return;
+    let el;
+    if (m.type === 'photo') {
+      el = document.createElement('img'); el.src = m.src; el.alt = 'Picture from the post';
+    } else if (m.type === 'yt') {
+      el = document.createElement('iframe'); el.title = 'Video';
+      // In the extension's own page YouTube refuses to play: it goes through the iPhone app's site.
+      el.src = location.protocol === 'chrome-extension:' && m.v ? 'https://oorxx.github.io/post-folders/yt.html?v=' + m.v : m.src;
+      el.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; el.allowFullscreen = true;
+      el.referrerPolicy = 'strict-origin-when-cross-origin';
+    } else {
+      el = document.createElement('video'); el.playsInline = true; el.autoplay = true; el.preload = 'auto';
+      if (m.poster) el.poster = m.poster;
+      if (m.type === 'gif') { el.loop = true; el.muted = true; } else el.controls = true;
+      el.onerror = () => { note.textContent = "This video won't play here. Use “Open on the site” instead."; };
+      el.src = m.src;
+    }
+    if (m.w > 0 && m.h > 0) el.style.aspectRatio = m.w + ' / ' + m.h;
+    stage.append(el);
+    // Phones block sound-on autoplay once the video had to be looked up first: then it starts muted.
+    if (el.play) el.play().catch(() => { if (m.type === 'video') { el.muted = true; el.play().then(() => { note.textContent = 'Muted: tap the speaker to hear it.'; }, () => {}); } });
+  }
+  function go(n) { if (items.length < 2) return; at = (at + n + items.length) % items.length; note.textContent = ''; show(); }
+  // first: something to show at once while the rest loads (the post's own picture), or null.
+  async function openFor(id, url, first) {
+    const t = ++token;
+    items = first ? [first] : []; at = 0;
+    note.textContent = first ? '' : 'Loading…';
+    open.href = url;
+    show();
+    if (!d.open) d.showModal();
+    let got = null;
+    try { got = typeof PF === 'object' && PF && PF.mediaOf ? await PF.mediaOf(fetch.bind(window), id) : null; } catch { got = undefined; }
+    if (t !== token || !d.open) return;
+    if (got && got.length) {
+      // The picture already showing is the same one in another size: keep it, don't load it twice.
+      const key = u => String(u).split('?')[0].replace(/\.(jpe?g|png|webp)$/, '');
+      const same = items.length === 1 && key(got[0].src) === key(items[0].src);
+      if (same) got[0] = items[0];
+      items = got;
+      if (same) { cnt.textContent = got.length > 1 ? '1 / ' + got.length : ''; d.classList.toggle('many', got.length > 1); }
+      else show();
+      note.textContent = '';
+    } else if (!items.length) {
+      note.textContent = got === undefined ? "Couldn't reach the site just now. Try again, or open it there." : 'Nothing to play here. Open it on the site.';
+    }
+  }
+  q('.mvx').addEventListener('click', () => d.close());
+  q('.mvp').addEventListener('click', () => go(-1));
+  q('.mvnx').addEventListener('click', () => go(1));
+  d.addEventListener('click', e => { if (e.target === d || e.target === stage) d.close(); });
+  d.addEventListener('keydown', e => { if (e.defaultPrevented || /^(VIDEO|INPUT|IFRAME)$/.test(e.target.tagName)) return; if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1); });
+  let sx = null;
+  stage.addEventListener('touchstart', e => { sx = e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
+  stage.addEventListener('touchend', e => {
+    if (sx === null || items[at] && items[at].type !== 'photo') return;
+    const dx = e.changedTouches[0].clientX - sx; sx = null;
+    if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1);
+  }, { passive: true });
+  d.addEventListener('close', () => { token++; stage.textContent = ''; note.textContent = ''; });
+  return { openFor };
+}
+
 $('#lb').addEventListener('click', () => $('#lb').close());
 $('#lb').addEventListener('close', () => $('#lbimg').removeAttribute('src'));
 
