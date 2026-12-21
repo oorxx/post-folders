@@ -190,7 +190,7 @@ button:not(.ghost):not(.more):not(.f),.acts a,.f[aria-current=true],.chip[aria-p
 #mv[open]{display:grid;grid-template-rows:1fr auto;place-items:center;animation:mvfade .2s ease-out}
 #mv::backdrop{background:none}
 @keyframes mvfade{from{opacity:0}}
-#mv .mvs{grid-row:1;width:100%;height:100%;min-height:0;display:grid;place-items:center}
+#mv .mvs>.fit{width:min(100cqw,calc(100cqh * var(--ar)));height:auto;max-width:100cqw;max-height:100cqh}#mv .mvs{container-type:size;grid-row:1;width:100%;height:100%;min-height:0;display:grid;place-items:center}
 #mv .mvs>*{display:block;max-width:100%;max-height:100%;border:0;border-radius:14px;background:#000;box-shadow:0 20px 60px rgba(0,0,0,.45);object-fit:contain}
 #mv .mvs>img{background:none}
 #mv .mvs>iframe{width:min(100%,calc((100vh - 140px) * 16 / 9));height:auto;aspect-ratio:16/9}
@@ -1117,7 +1117,12 @@ function makeMV() {
       el.onerror = () => { note.textContent = "This video won't play here. Use “Open on the site” instead."; };
       el.src = m.src;
     }
-    if (m.w > 0 && m.h > 0) el.style.aspectRatio = m.w + ' / ' + m.h;
+    // Always as big as fits the screen, whatever its own size.
+    const fit = (w, h) => { if (w > 0 && h > 0) { el.style.aspectRatio = w + ' / ' + h; el.style.setProperty('--ar', w / h); el.classList.add('fit'); } };
+    if (m.type !== 'yt') {
+      fit(m.w, m.h);
+      el.addEventListener(m.type === 'photo' ? 'load' : 'loadedmetadata', () => fit(el.naturalWidth || el.videoWidth, el.naturalHeight || el.videoHeight), { once: true });
+    }
     stage.append(el);
     // Phones block sound-on autoplay once the video had to be looked up first: then it starts muted.
     if (el.play) el.play().catch(() => { if (m.type === 'video') { el.muted = true; el.play().then(() => { note.textContent = 'Muted: tap the speaker to hear it.'; }, () => {}); } });

@@ -723,10 +723,11 @@ const PF = { RX, KINDS, kindOf, isId, parseLink, pageInfo, lookupLink, MAX_TEXT,
 PF.bestMp4 = function bestMp4(m) {
   const all = [...(m.formats || []), ...(m.variants || [])]
     .filter(f => f && /^https:\/\/video\.twimg\.com\//.test(f.url || '') && /\.mp4(\?|$)/.test(f.url) && (f.container === 'mp4' || /mp4/.test(f.content_type || '') || !f.container));
-  const wide = u => { const x = /\/(\d+)x(\d+)\//.exec(u); return x ? +x[1] : 0; };
-  all.sort((a, b) => (+b.bitrate || 0) - (+a.bitrate || 0));
-  const fit = all.find(f => wide(f.url) <= 1280 && wide(f.url) > 0) || all[all.length - 1];
-  return fit ? fit.url : (/^https:\/\/video\.twimg\.com\/.*\.mp4/.test(m.url || '') ? m.url : '');
+  // The best one there is: most pixels, then the highest bitrate.
+  const px = u => { const x = /\/(\d+)x(\d+)\//.exec(u); return x ? x[1] * x[2] : 0; };
+  all.sort((a, b) => px(b.url) - px(a.url) || (+b.bitrate || 0) - (+a.bitrate || 0));
+  const best = all[0];
+  return best ? best.url : (/^https:\/\/video\.twimg\.com\/.*\.mp4/.test(m.url || '') ? m.url : '');
 };
 PF.mediaOf = async function mediaOf(fetchFn, id) {
   const kind = PF.kindOf(id);
