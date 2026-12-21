@@ -729,14 +729,66 @@ PF.bestMp4 = function bestMp4(m) {
   const best = all[0];
   return best ? best.url : (/^https:\/\/video\.twimg\.com\/.*\.mp4/.test(m.url || '') ? m.url : '');
 };
-PF.mediaOf = async function mediaOf(fetchFn, id) {
+// Playing a saved link inside the app: each platform's own official embedded player (no logins, no
+// copying their videos). {type:'embed', src, w, h} or null when the link isn't something we can play.
+// EMBEDS is also the list the PC's player page (play.html) accepts, so nothing else can be framed.
+PF.EMBEDS = [
+  /^https:\/\/www\.instagram\.com\/p\/[\w-]{5,40}\/embed\/(\?[\w=&]*)?$/,
+  /^https:\/\/www\.tiktok\.com\/player\/v1\/\d{5,25}(\?[\w=&]*)?$/,
+  /^https:\/\/embed\.reddit\.com\/r\/\w{1,30}\/comments\/[a-z0-9]{1,12}\/(\?[\w=&]*)?$/,
+  /^https:\/\/www\.threads\.com\/@[\w.]{1,30}\/post\/[\w-]{5,40}\/embed(\?[\w=&]*)?$/,
+  /^https:\/\/player\.vimeo\.com\/video\/\d{1,15}(\?[\w=&]*)?$/,
+  /^https:\/\/www\.dailymotion\.com\/embed\/video\/[a-zA-Z0-9]{5,12}(\?[\w=&]*)?$/,
+  /^https:\/\/streamable\.com\/e\/[a-z0-9]{3,12}(\?[\w=&]*)?$/,
+  /^https:\/\/www\.facebook\.com\/plugins\/video\.php\?href=[\w%.\-]{10,400}(&[\w=&]*)?$/,
+  /^https:\/\/(clips|player)\.twitch\.tv\/(embed)?\?(clip|video|channel)=[\w-]{2,100}(&[\w=&.]*)?$/,   // + &parent=<host>, which Twitch needs
+  /^https:\/\/open\.spotify\.com\/embed\/(track|episode|album|playlist|show)\/\w{10,30}(\?[\w=&]*)?$/,
+  /^https:\/\/w\.soundcloud\.com\/player\/\?url=[\w%.\-]{10,400}(&[\w=&]*)?$/,
+  /^https:\/\/www\.loom\.com\/embed\/[a-f0-9]{20,40}(\?[\w=&]*)?$/,
+];
+PF.embedOk = src => PF.EMBEDS.some(r => r.test(String(src || '')));
+PF.embedOf = function embedOf(id, url) {
+  const kind = PF.kindOf(id), code = String(id).replace(/^[a-z]{1,3}:/, '');
+  const e = (src, w, h) => ({ type: 'embed', src, w, h });
+  let u = null; try { u = new URL(url); } catch {}
+  const path = u ? u.pathname : '', host = u ? u.hostname.replace(/^(www|m|mobile)\./, '') : '';
+  if (kind === 'ig' && /^[\w-]{5,40}$/.test(code)) return e(`https://www.instagram.com/p/${code}/embed/`, 10, 16);
+  if (kind === 'tt' && /^\d{5,25}$/.test(code)) return e(`https://www.tiktok.com/player/v1/${code}?autoplay=1&rel=0&description=1`, 9, 16);
+  if (kind === 'rd') {
+    const k = /^\/r\/(\w{1,30})\/comments\/([a-z0-9]{1,12})/i.exec(path);
+    if (k) return e(`https://embed.reddit.com/r/${k[1]}/comments/${k[2].toLowerCase()}/?embed=true&theme=dark&showmedia=true`, 4, 5);
+    return null;
+  }
+  if (kind === 'th') { const k = /^\/@([\w.]{1,30})\/post\/([\w-]{5,40})/.exec(path); if (k) return e(`https://www.threads.com/@${k[1]}/post/${k[2]}/embed`, 4, 5); return null; }
+  if (kind !== 'w' || !u) return null;
+  let k;
+  if (host === 'vimeo.com' && (k = /^\/(?:video\/)?(\d{1,15})(?:\/|$)/.exec(path))) return e(`https://player.vimeo.com/video/${k[1]}?autoplay=1`, 16, 9);
+  if (host === 'dailymotion.com' && (k = /^\/video\/([a-zA-Z0-9]{5,12})/.exec(path))) return e(`https://www.dailymotion.com/embed/video/${k[1]}?autoplay=1`, 16, 9);
+  if (host === 'dai.ly' && (k = /^\/([a-zA-Z0-9]{5,12})/.exec(path))) return e(`https://www.dailymotion.com/embed/video/${k[1]}?autoplay=1`, 16, 9);
+  if (host === 'streamable.com' && (k = /^\/(?:e\/)?([a-z0-9]{3,12})\/?$/.exec(path))) return e(`https://streamable.com/e/${k[1]}?autoplay=1`, 16, 9);
+  if ((host === 'facebook.com' && /\/(videos?|watch|reel|share\/[vr])\b/.test(path + u.search)) || host === 'fb.watch')
+    return e(`https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(u.href)}&show_text=false&autoplay=true`, 16, 9);
+  if (host === 'clips.twitch.tv' && (k = /^\/([\w-]{2,100})/.exec(path))) return e(`https://clips.twitch.tv/embed?clip=${k[1]}`, 16, 9);
+  if (host === 'twitch.tv') {
+    if ((k = /^\/\w+\/clip\/([\w-]{2,100})/.exec(path))) return e(`https://clips.twitch.tv/embed?clip=${k[1]}`, 16, 9);
+    if ((k = /^\/videos\/(\d{1,15})/.exec(path))) return e(`https://player.twitch.tv/?video=${k[1]}`, 16, 9);
+    if ((k = /^\/(\w{2,30})\/?$/.exec(path))) return e(`https://player.twitch.tv/?channel=${k[1]}`, 16, 9);
+  }
+  if (host === 'open.spotify.com' && (k = /^\/(?:intl-\w+\/)?(track|episode|album|playlist|show)\/(\w{10,30})/.exec(path))) return e(`https://open.spotify.com/embed/${k[1]}/${k[2]}`, 16, 9);
+  if (host === 'soundcloud.com' && /^\/[\w-]+\/[\w-]+/.test(path)) return e(`https://w.soundcloud.com/player/?url=${encodeURIComponent(u.origin + path)}&auto_play=true&visual=true`, 16, 9);
+  if (host === 'loom.com' && (k = /^\/share\/([a-f0-9]{20,40})/.exec(path))) return e(`https://www.loom.com/embed/${k[1]}?autoplay=1`, 16, 9);
+  if (/\.(mp4|webm|mov|m4v)$/i.test(path)) return { type: 'video', src: u.href, w: 16, h: 9 };   // a plain video file
+  return null;
+};
+PF.canPlay = (id, url) => PF.kindOf(id) === 'yt' || !!PF.embedOf(id, url);
+PF.mediaOf = async function mediaOf(fetchFn, id, url) {
   const kind = PF.kindOf(id);
   if (kind === 'yt') {
     const v = String(id).slice(3);
     if (!/^[\w-]{6,20}$/.test(v)) return null;
     return [{ type: 'yt', v, src: 'https://www.youtube-nocookie.com/embed/' + v + '?autoplay=1&playsinline=1&rel=0', w: 16, h: 9 }];
   }
-  if (kind !== 'x') return null;
+  if (kind !== 'x') { const m = PF.embedOf(id, url); return m ? [m] : null; }
   let j = null;
   try { j = await (await fetchFn(FX + id, { headers: { Accept: 'application/json' } })).json(); } catch { return undefined; }
   const t = j && j.tweet;

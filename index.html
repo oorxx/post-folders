@@ -898,7 +898,7 @@ const ratio = p => p.w > 0 && p.h > 0 ? Math.min(2, Math.max(.8, p.w / p.h)).toF
 function media(p, url) {
   if (kindOf(p.id) !== 'x') {
     if (!/^https:\/\//.test(p.thumb || '') || noPic.has(p.id)) return '';
-    if (kindOf(p.id) === 'yt') return `<button type="button" class="media" data-act="view" style="aspect-ratio:${ratio(p)}" aria-label="Play the video"><img src="${esc(p.thumb)}" loading="lazy" decoding="async" alt=""><span class="play" aria-hidden="true"></span></button>`;
+    if (kindOf(p.id) === 'yt' || (PF.canPlay && PF.canPlay(p.id, p.url))) return `<button type="button" class="media" data-act="view" style="aspect-ratio:${ratio(p)}" aria-label="Play the video"><img src="${esc(p.thumb)}" loading="lazy" decoding="async" alt=""><span class="play" aria-hidden="true"></span></button>`;
     return `<a class="media" href="${esc(url)}" target="_blank" rel="noopener" style="aspect-ratio:${ratio(p)}"><img src="${esc(p.thumb)}" loading="lazy" decoding="async" alt="">${p.video ? '<span class="play" aria-hidden="true"></span>' : ''}</a>`;
   }
   if (!/^https:\/\/pbs\.twimg\.com\//.test(p.thumb || '')) return '';
@@ -933,7 +933,7 @@ function card(p) {
       <div class="acts">
         <a href="${esc(url)}" target="_blank" rel="noopener">${kind === 'w' ? 'Open page' : 'Open on ' + KINDS[kind]}</a>
         ${isBin(p) ? `<button type="button" class="ghost restb" data-act="restore">Restore</button>
-        <button type="button" class="ghost danger" data-act="forgood">Delete now</button>` : `${kind === 'x' && /^\d{5,25}$/.test(p.id) ? `<a class="likeb" href="https://x.com/intent/like?tweet_id=${p.id}" target="_blank" rel="noopener">♥ Like</a>` : ''}<button type="button" class="ghost seenb" data-act="seen" aria-pressed="${seen}">${seen ? '✓ Seen' : 'Mark seen'}</button>
+        <button type="button" class="ghost danger" data-act="forgood">Delete now</button>` : `${kind !== 'x' && PF.canPlay && PF.canPlay(p.id, p.url) && !(/^https:\/\//.test(p.thumb || '') && !noPic.has(p.id)) ? '<button type="button" class="ghost" data-act="view">▶ Play</button>' : ''}${kind === 'x' && /^\d{5,25}$/.test(p.id) ? `<a class="likeb" href="https://x.com/intent/like?tweet_id=${p.id}" target="_blank" rel="noopener">♥ Like</a>` : ''}<button type="button" class="ghost seenb" data-act="seen" aria-pressed="${seen}">${seen ? '✓ Seen' : 'Mark seen'}</button>
         <button type="button" class="ghost" data-act="pick" aria-expanded="${pickOpen === p.id}">Folders</button>
         <button type="button" class="ghost" data-act="rm">${cur === 'all' ? 'Delete' : 'Remove'}</button>`}
       </div>
@@ -1110,6 +1110,15 @@ function makeMV() {
       el.src = location.protocol === 'chrome-extension:' && m.v ? 'https://oorxx.github.io/post-folders/yt.html?v=' + m.v : m.src;
       el.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; el.allowFullscreen = true;
       el.referrerPolicy = 'strict-origin-when-cross-origin';
+    } else if (m.type === 'embed') {
+      // The platform's own player (Instagram, TikTok, Reddit, Vimeo…). In the extension's page it goes
+      // through the iPhone app's site, which only accepts the players on PF.EMBEDS.
+      el = document.createElement('iframe'); el.title = 'Video';
+      const ext = location.protocol === 'chrome-extension:';
+      el.src = ext ? 'https://oorxx.github.io/post-folders/play.html?u=' + encodeURIComponent(m.src)
+        : m.src + (/^https:\/\/(clips|player)\.twitch\.tv\//.test(m.src) ? '&parent=' + location.hostname : '');
+      el.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen; clipboard-write'; el.allowFullscreen = true;
+      el.referrerPolicy = 'strict-origin-when-cross-origin';
     } else {
       el = document.createElement('video'); el.playsInline = true; el.autoplay = true; el.preload = 'auto';
       if (m.poster) el.poster = m.poster;
@@ -1137,7 +1146,7 @@ function makeMV() {
     show();
     if (!d.open) d.showModal();
     let got = null;
-    try { got = typeof PF === 'object' && PF && PF.mediaOf ? await PF.mediaOf(fetch.bind(window), id) : null; } catch { got = undefined; }
+    try { got = typeof PF === 'object' && PF && PF.mediaOf ? await PF.mediaOf(fetch.bind(window), id, url) : null; } catch { got = undefined; }
     if (t !== token || !d.open) return;
     if (got && got.length) {
       // The picture already showing is the same one in another size: keep it, don't load it twice.

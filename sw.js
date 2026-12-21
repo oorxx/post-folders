@@ -5,7 +5,7 @@
 // stored together: when the app opens, both are fetched fresh and kept as a pair. If that takes more
 // than 3 seconds or fails, the saved pair is used. Other files (icons, manifest) open from the saved
 // copy at once and are refreshed in the background.
-const CACHE = 'post-folders-v5';
+const CACHE = 'post-folders-v6';
 const FILES = ['./', './index.html', './sync-core.js', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 const WAIT = 3000;
 const abs = f => new URL(f, self.registration.scope).href;
@@ -60,7 +60,7 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   const key = url.origin + url.pathname;
   if (PAGES.includes(key)) { e.respondWith(openPage(e)); return; }
-  if (url.pathname.endsWith('/yt.html')) return;   // the video player page: always straight from the network
+  if (url.pathname.endsWith('/yt.html') || url.pathname.endsWith('/play.html')) return;   // the video player pages: always straight from the network
   // The engine is only refreshed together with the page (above), never on its own.
   if (key === CORE) { e.respondWith(saved(CORE).catch(() => null).then(hit => hit || fetch(e.request))); return; }
   // Anything else: the saved copy at once, refreshed in the background for next time.
