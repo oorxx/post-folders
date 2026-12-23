@@ -404,8 +404,9 @@ const needsLookup = (p, pages) => !!p && (wantsStats(p, pages) || ytJunk(p) || (
 const held = (p, hold) => !!hold && Math.max(kindOf(p.id) === 'tt' && hold.get('tt') || 0, hold.get(p.id) || 0) > Date.now();
 async function enrich(M, fetchFn, budget, pages, hold) {
   let n = 0, down = 0;
+  const t0 = Date.now();
   for (const id of Object.keys(M.idx)) {
-    if (n >= budget) break;
+    if (n >= budget || Date.now() - t0 > 25000) break;   // slow sites: sync what there is, the rest next time
     const p = M.posts[id];
     if (!needsLookup(p, pages) || held(p, hold)) continue;
     n++;
