@@ -166,7 +166,7 @@ function toBackup(s) {
 const NEW_FOLDER = '＋ New Folder…', LV = 3;
 const NEW_NAME = 'New folder from X';
 // Posts looked up since profile pictures were added carry lkv: LKV (see needsLookup).
-const LKV = 5;   // 3: counts (likes, views…) were added; 4: YouTube details are taken from YouTube itself; 5: TikTok's are read again (its pages had outgrown what was read)
+const LKV = 6;   // 3: counts (likes, views…) were added; 4: YouTube details are taken from YouTube itself; 5: TikTok's are read again (its pages had outgrown what was read); 6: and TikTok slideshows
 const LKV_X = 3;   // X posts didn't change at 4
 const isNewLine = s => /^[+＋]\s*new folder/i.test(s);
 const listText = s => NEW_FOLDER + '\n' + [...new Set(Object.values(s.folders).filter(f => f.id !== TRASH).map(f => String(f.name).replace(/[\r\n]+/g, ' ').trim()))]
@@ -396,7 +396,7 @@ const stale = p => Date.now() - (+p.lk || 0) > (Date.now() - (+p.saved || 0) < 1
 const ytJunk = p => ytPlain(p) && ((+p.lkv || 0) < 5 || stale(p));
 // TikToks looked up before version 5 got nothing, so they're read once more; one still without a kept
 // picture is tried again daily for two weeks after it was saved, then weekly.
-const ttJunk = p => kindOf(p.id) === 'tt' && !p.pk && ((+p.lkv || 0) < 5 || stale(p));
+const ttJunk = p => kindOf(p.id) === 'tt' && !p.pk && ((+p.lkv || 0) < (p.thumb ? 5 : 6) || stale(p));
 const needsLookup = (p, pages) => !!p && (wantsStats(p, pages) || ytJunk(p) || (pages && ttJunk(p)) || (kindOf(p.id) !== 'x' ? !p.lk && (!!pages || ANYWHERE.has(kindOf(p.id))) : ((!p.lk && !p.name && !p.text) || (!p.av && (+p.lkv || 0) < LKV_X))));
 // hold: posts not to ask for until a given time (id -> time; 'tt' = all of them), kept by the PC
 // between syncs, so a check page from TikTok isn't answered with more visits.
@@ -446,9 +446,10 @@ async function enrich(M, fetchFn, budget, pages, hold) {
 // ---------- other links ----------
 // Same answers as lookup(): details, null (gone or private), undefined (offline), 'odd'.
 // Sent without your logins, except to Instagram and Threads (login: true), which show nothing to a stranger.
-async function getUrl(fetchFn, u, json, login, max = 400000) {
+async function getUrl(fetchFn, u, json, login, max = 400000, got = {}) {   // got.url: where it ended up
   let r;
   try { r = await fetchFn(u, { headers: { Accept: json ? 'application/json' : 'text/html' }, credentials: login ? 'include' : 'omit' }); } catch { return undefined; }
+  got.url = r.url || u;
   if (r.status === 404 || r.status === 410 || r.status === 401 || r.status === 400) return null;
   if (!r.ok) return 'odd';
   try {
@@ -511,7 +512,11 @@ async function lookupLink(id, p, fetchFn, pages) {
   if (kind === 'tt') {
     // TikTok's page carries the post's details as JSON (its embed service no longer does).
     // The details end past 420,000 characters, so nearly the whole page is needed.
-    const html = await getUrl(fetchFn, p.url || '', false, false, 3e6);
+    const got = {};
+    let html = await getUrl(fetchFn, p.url || '', false, false, 3e6, got);
+    // A slideshow's own page leaves its details out; the same post at a video address has them.
+    const slides = /^https:\/\/www\.tiktok\.com\/@([\w.]{1,40})\/photo\/(\d{5,25})/.exec(got.url || '');
+    if (typeof html === 'string' && slides) html = await getUrl(fetchFn, `https://www.tiktok.com/@${slides[1]}/video/${slides[2]}`, false, false, 3e6);
     if (typeof html !== 'string') return html;
     let s = null, d = null;
     try {
@@ -526,6 +531,7 @@ async function lookupLink(id, p, fetchFn, pages) {
     const out = { text: str(s.desc, MAX_TEXT), name: str(a.nickname, 80), handle: /^[\w.]{1,40}$/.test(a.uniqueId || '') ? a.uniqueId : '',
       time: +s.createTime > 0 ? new Date(s.createTime * 1000).toISOString() : '', thumb: webUrl(vid.cover || vid.originCover || still), video: !s.imagePost, site: 'TikTok' };
     if (+vid.width > 0 && +vid.height > 0) { out.w = +vid.width; out.h = +vid.height; }
+    else if (im && +im.imageWidth > 0 && +im.imageHeight > 0) { out.w = +im.imageWidth; out.h = +im.imageHeight; }
     if (!/^\d+$/.test(key) && out.handle && /^\d{5,25}$/.test(s.id || '')) out.real = `https://www.tiktok.com/@${out.handle}/video/${s.id}`;
     if (/^https:\/\//.test(a.avatarThumb || '')) out.av = webUrl(a.avatarThumb);
     const n = { ...(s.stats || {}), ...(s.statsV2 || {}) };
