@@ -329,6 +329,43 @@ const core = typeof PF === 'object' && PF && ['sync', 'needsLookup', 'fp', 'clea
 const NEWF = /^New folder from X( \d+)?$/;
 const noAv = new Set();   // posts whose profile picture wouldn't load: shown with the letter
 const noPic = new Set();  // other sites' pictures that would not load: left out
+const picId = p => p.id + '|' + (p.pk ? 1 : 0) + (p.thumb || '');   // a new picture for the same post gets its own chance
+const hasPic = p => (/^https:\/\//.test(p.thumb || '') || !!p.pk) && !noPic.has(picId(p));
+// TikTok pictures: the copy the PC keeps in your repository (TikTok's own links stop working after two
+// days), fetched when the card comes near the screen and kept on this device.
+const kept = new Map();
+const near = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { near.unobserve(e.target); showPic(e.target); } }, { rootMargin: '600px' });
+function watchPics() { near.disconnect(); for (const im of document.querySelectorAll('#list img[data-pic]')) near.observe(im); }
+async function keptPic(id) {
+  const key = './' + core.picPath(id);
+  let box = null;
+  try { box = await caches.open('pf-pics'); const hit = await box.match(key); if (hit) return await hit.blob(); } catch {}
+  const b = await core.fetchPic(cfgNow(), id);
+  if (b && box) box.put(key, new Response(b, { headers: { 'Content-Type': 'image/webp' } })).catch(() => {});
+  return b;
+}
+self.addEventListener('online', () => watchPics());
+// Pictures of posts that are gone go from this device too.
+async function tidyPics() {
+  if (!ready() || !('caches' in self) || !await caches.has('pf-pics')) return;
+  const box = await caches.open('pf-pics'), have = new Set(Object.keys(posts).map(id => core.picPath(id)).filter(Boolean));
+  for (const r of await box.keys()) if (!have.has('pics/' + r.url.split('/').pop())) await box.delete(r);
+  for (const [id, u] of kept) if (!posts[id]) { URL.revokeObjectURL(u); kept.delete(id); }
+}
+let againT = 0;   // couldn't be fetched just now: another look in a while (or at the next redraw)
+async function showPic(im) {
+  const id = im.dataset.pic, p = posts[id];
+  if (!kept.has(id)) {
+    const b = await keptPic(id).catch(() => undefined);
+    if (b === undefined) { clearTimeout(againT); againT = setTimeout(watchPics, 30000); return; }
+    if (b && !kept.has(id)) kept.set(id, URL.createObjectURL(b));
+  }
+  if (!im.isConnected) return;   // drawn again meanwhile
+  im.removeAttribute('data-pic');
+  if (kept.has(id)) im.src = kept.get(id);
+  else if (p && /^https:\/\//.test(p.thumb || '')) im.src = p.thumb;
+  else im.dispatchEvent(new Event('error'));
+}
 const NO_CORE = 'Sync is unavailable until the app can reload while online.';
 // Small stand-ins for what the local features need when the engine is missing.
 const lo = {
@@ -578,6 +615,7 @@ async function runSync() {
       : { state: r.state, at: r.at || Date.now(), message: r.message || '' };
     try { lsPut(K_ST, st); } catch {}
     if (r.state === 'busy') retryT = setTimeout(runSync, 20000);
+    if (r.state === 'ok') setTimeout(() => tidyPics().catch(() => {}), 1000);
     if (r.inbox) say(`Added ${r.inbox} post${r.inbox === 1 ? '' : 's'} shared from the X app.`);
   }
   showSync();
@@ -643,6 +681,7 @@ $('#sform').addEventListener('submit', e => {
   if (!token) { sMsg('Paste your access key too.'); $('#ghkey').focus(); return; }
   if (!C.validKey(token)) { sMsg("That access key doesn't look right. Copy it again from GitHub and paste only the key."); $('#ghkey').focus(); return; }
   const next = { repo, token, branch: repo === old.repo ? old.branch || '' : '', previews: $('#sprev').checked };
+  noPic.clear();   // kept pictures can be fetched again
   try {
     // The last-sync snapshot belongs to one repository; it stays (also after Turn off sync) while that is the one used.
     if ((lsGet(K_BASE) || {}).repo !== repo) lsDel(K_BASE);
@@ -798,7 +837,8 @@ function view() {
 }
 let seenOpen = localStorage.getItem('pf-seen-open') !== '0';   // the Seen section folded or not
 
-function render() {
+function render() { draw(); watchPics(); }
+function draw() {
   prevOn = !!core && cfgNow().previews !== false;
   if (cur !== 'all' && !folders.some(f => f.id === cur)) cur = 'all';
   for (const id of addSel) if (!folders.some(f => f.id === id)) addSel.delete(id);
@@ -897,9 +937,10 @@ function pic(u, size) {
 const ratio = p => p.w > 0 && p.h > 0 ? Math.min(2, Math.max(.8, p.w / p.h)).toFixed(4) : '1.7778';
 function media(p, url) {
   if (kindOf(p.id) !== 'x') {
-    if (!/^https:\/\//.test(p.thumb || '') || noPic.has(p.id)) return '';
-    if (kindOf(p.id) === 'yt' || (PF.canPlay && PF.canPlay(p.id, p.url))) return `<button type="button" class="media" data-act="view" style="aspect-ratio:${ratio(p)}" aria-label="Play the video"><img src="${esc(p.thumb)}" loading="lazy" decoding="async" alt=""><span class="play" aria-hidden="true"></span></button>`;
-    return `<a class="media" href="${esc(url)}" target="_blank" rel="noopener" style="aspect-ratio:${ratio(p)}"><img src="${esc(p.thumb)}" loading="lazy" decoding="async" alt="">${p.video ? '<span class="play" aria-hidden="true"></span>' : ''}</a>`;
+    if (!hasPic(p)) return '';
+    const src = !p.pk ? `src="${esc(p.thumb)}"` : kept.has(p.id) ? `src="${esc(kept.get(p.id))}"` : `data-pic="${esc(p.id)}"`;
+    if (kindOf(p.id) === 'yt' || (PF.canPlay && PF.canPlay(p.id, p.url))) return `<button type="button" class="media" data-act="view" style="aspect-ratio:${ratio(p)}" aria-label="Play the video"><img ${src} loading="lazy" decoding="async" alt=""><span class="play" aria-hidden="true"></span></button>`;
+    return `<a class="media" href="${esc(url)}" target="_blank" rel="noopener" style="aspect-ratio:${ratio(p)}"><img ${src} loading="lazy" decoding="async" alt="">${p.video ? '<span class="play" aria-hidden="true"></span>' : ''}</a>`;
   }
   if (!/^https:\/\/pbs\.twimg\.com\//.test(p.thumb || '')) return '';
   const s = pic(p.thumb, 'small'), m = pic(p.thumb, 'medium');
@@ -934,7 +975,7 @@ function card(p) {
         <a href="${esc(url)}" target="_blank" rel="noopener">${kind === 'w' ? 'Open page' : 'Open on ' + KINDS[kind]}</a>
         <button type="button" class="ghost" data-act="link">Copy link</button>
         ${isBin(p) ? `<button type="button" class="ghost restb" data-act="restore">Restore</button>
-        <button type="button" class="ghost danger" data-act="forgood">Delete now</button>` : `${kind !== 'x' && PF.canPlay && PF.canPlay(p.id, p.url) && !(/^https:\/\//.test(p.thumb || '') && !noPic.has(p.id)) ? '<button type="button" class="ghost" data-act="view">▶ Play</button>' : ''}${kind === 'x' && /^\d{5,25}$/.test(p.id) ? `<a class="likeb" href="https://x.com/intent/like?tweet_id=${p.id}" target="_blank" rel="noopener">♥ Like</a>` : ''}<button type="button" class="ghost seenb" data-act="seen" aria-pressed="${seen}">${seen ? '✓ Seen' : 'Mark seen'}</button>
+        <button type="button" class="ghost danger" data-act="forgood">Delete now</button>` : `${kind !== 'x' && PF.canPlay && PF.canPlay(p.id, p.url) && !hasPic(p) ? '<button type="button" class="ghost" data-act="view">▶ Play</button>' : ''}${kind === 'x' && /^\d{5,25}$/.test(p.id) ? `<a class="likeb" href="https://x.com/intent/like?tweet_id=${p.id}" target="_blank" rel="noopener">♥ Like</a>` : ''}<button type="button" class="ghost seenb" data-act="seen" aria-pressed="${seen}">${seen ? '✓ Seen' : 'Mark seen'}</button>
         <button type="button" class="ghost" data-act="pick" aria-expanded="${pickOpen === p.id}">Folders</button>
         <button type="button" class="ghost" data-act="rm">${cur === 'all' ? 'Delete' : 'Remove'}</button>`}
       </div>
@@ -1086,7 +1127,7 @@ $('#list').addEventListener('error', e => {
   }
   const avBox = i.closest('.av');
   if (avBox) { if (el) noAv.add(el.dataset.id); i.replaceWith(document.createTextNode(avBox.dataset.l || '?')); return; }
-  if (p && kindOf(p.id) !== 'x' && i.closest('.media')) { noPic.add(p.id); i.closest('.media').remove(); return; }
+  if (p && kindOf(p.id) !== 'x' && i.closest('.media')) { noPic.add(picId(p)); i.closest('.media').remove(); return; }
   const box = i.closest('.media');
   if (box) box.classList.add('broken');
 }, true);
