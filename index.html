@@ -932,6 +932,7 @@ function card(p) {
       ${isBin(p) ? binLine(p) : others.length ? `<div class="tags">${others.map(f => `<span>${esc(fname(f))}</span>`).join('')}</div>` : ''}
       <div class="acts">
         <a href="${esc(url)}" target="_blank" rel="noopener">${kind === 'w' ? 'Open page' : 'Open on ' + KINDS[kind]}</a>
+        <button type="button" class="ghost" data-act="link">Copy link</button>
         ${isBin(p) ? `<button type="button" class="ghost restb" data-act="restore">Restore</button>
         <button type="button" class="ghost danger" data-act="forgood">Delete now</button>` : `${kind !== 'x' && PF.canPlay && PF.canPlay(p.id, p.url) && !(/^https:\/\//.test(p.thumb || '') && !noPic.has(p.id)) ? '<button type="button" class="ghost" data-act="view">▶ Play</button>' : ''}${kind === 'x' && /^\d{5,25}$/.test(p.id) ? `<a class="likeb" href="https://x.com/intent/like?tweet_id=${p.id}" target="_blank" rel="noopener">♥ Like</a>` : ''}<button type="button" class="ghost seenb" data-act="seen" aria-pressed="${seen}">${seen ? '✓ Seen' : 'Mark seen'}</button>
         <button type="button" class="ghost" data-act="pick" aria-expanded="${pickOpen === p.id}">Folders</button>
@@ -1034,6 +1035,15 @@ $('#list').addEventListener('click', async e => {
   const id = b.closest('.post').dataset.id, p = posts[id];
   if (!p) return;
   if (b.dataset.act === 'zoom') { openLb(p); return; }
+  if (b.dataset.act === 'link') {
+    try {
+      await navigator.clipboard.writeText(/^https?:\/\//.test(p.url || '') ? p.url : `https://x.com/i/web/status/${id}`);
+      b.style.minWidth = b.offsetWidth + 'px';   // the buttons beside it stay where they are
+      b.textContent = 'Copied';
+      setTimeout(() => { b.textContent = 'Copy link'; b.style.minWidth = ''; }, 1500);
+    } catch { toast("Couldn't copy the link. Try again.", null); }
+    return;
+  }
   if (b.dataset.act === 'view') {
     const url = /^https?:\/\//.test(p.url || '') ? p.url : `https://x.com/i/web/status/${id}`;
     const first = kindOf(id) === 'x' && !p.video && p.thumb ? { type: 'photo', src: pic(p.thumb, 'large') || p.thumb, w: +p.w || 0, h: +p.h || 0 } : null;
