@@ -455,7 +455,7 @@ async function getUrl(fetchFn, u, json, login, max = 400000) {
     if (json) return await r.json();
     const t = await r.text();
     return t.slice(0, max);
-  } catch { return 'odd'; }
+  } catch (e) { return !json || /Abort|Timeout/.test((e && e.name) || '') ? undefined : 'odd'; }   // cut off part-way: as if it couldn't be reached
 }
 const ent = s => String(s || '').replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos|#39);/gi, (m, e) => {
   e = e.toLowerCase();
