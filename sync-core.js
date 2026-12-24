@@ -40,6 +40,9 @@ const KINDS = { x: 'X', yt: 'YouTube', rd: 'Reddit', tt: 'TikTok', ig: 'Instagra
 const isId = id => /^(?:\d{1,25}|(?:yt|rd|tt|ig|th|w):[A-Za-z0-9_-]{1,64})$/.test(String(id));
 const kindOf = id => { const m = /^([a-z]{1,3}):/.exec(String(id)); return m && KINDS[m[1]] ? m[1] : 'x'; };
 const webUrl = u => /^https?:\/\/[^\s"'<>]{1,2000}$/i.test(u || '') ? String(u) : '';
+// A TikTok profile (tiktok.com/@name), saved as a web page or through a share link: its name, or ''.
+const ttUser = p => { const m = p && /^https?:\/\/(?:www\.|m\.)?tiktok\.com\/@([\w.]{1,40})\/?(?:[?#].*)?$/i.exec(p.url || ''); return m && /^(?:tt|w)$/.test(kindOf(p.id)) ? m[1] : ''; };
+const siteOf = p => ttUser(p) ? 'tt' : kindOf(p && p.id);   // what a card says it's from
 function hash(s) {   // two FNV-1a passes, 64 bits as base 36
   let a = 0x811c9dc5, b = 0x01000193 ^ 0x5bd1e995;
   for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 16777619) >>> 0; b = Math.imul(b ^ c, 2246822519) >>> 0; }
@@ -166,7 +169,7 @@ function toBackup(s) {
 const NEW_FOLDER = '＋ New Folder…', LV = 3;
 const NEW_NAME = 'New folder from X';
 // Posts looked up since profile pictures were added carry lkv: LKV (see needsLookup).
-const LKV = 6;   // 3: counts (likes, views…) were added; 4: YouTube details are taken from YouTube itself; 5: TikTok's are read again (its pages had outgrown what was read); 6: and TikTok slideshows
+const LKV = 7;   // 3: counts (likes, views…) were added; 4: YouTube details are taken from YouTube itself; 5: TikTok's are read again (its pages had outgrown what was read); 6: and TikTok slideshows; 7: and profiles
 const LKV_X = 3;   // X posts didn't change at 4
 const isNewLine = s => /^[+＋]\s*new folder/i.test(s);
 const listText = s => NEW_FOLDER + '\n' + [...new Set(Object.values(s.folders).filter(f => f.id !== TRASH).map(f => String(f.name).replace(/[\r\n]+/g, ' ').trim()))]
@@ -396,12 +399,12 @@ const stale = p => Date.now() - (+p.lk || 0) > (Date.now() - (+p.saved || 0) < 1
 const ytJunk = p => ytPlain(p) && ((+p.lkv || 0) < 5 || stale(p));
 // TikToks looked up before version 5 got nothing, so they're read once more; one still without a kept
 // picture is tried again daily for two weeks after it was saved, then weekly.
-const ttJunk = p => kindOf(p.id) === 'tt' && !p.pk && ((+p.lkv || 0) < (p.thumb ? 5 : 6) || stale(p));
+const ttJunk = p => siteOf(p) === 'tt' && !p.pk && ((+p.lkv || 0) < (p.thumb && !ttUser(p) ? 5 : 7) || stale(p));
 const needsLookup = (p, pages) => !!p && (wantsStats(p, pages) || ytJunk(p) || (pages && ttJunk(p)) || (kindOf(p.id) !== 'x' ? !p.lk && (!!pages || ANYWHERE.has(kindOf(p.id))) : ((!p.lk && !p.name && !p.text) || (!p.av && (+p.lkv || 0) < LKV_X))));
 // hold: posts not to ask for until a given time (id -> time; 'tt' = all of them), kept by the PC
 // between syncs, so a check page from TikTok isn't answered with more visits.
 // A link whose site can't be reached waits there too, so it doesn't hold up the others.
-const held = (p, hold) => !!hold && Math.max(kindOf(p.id) === 'tt' && hold.get('tt') || 0, hold.get(p.id) || 0) > Date.now();
+const held = (p, hold) => !!hold && Math.max(siteOf(p) === 'tt' && hold.get('tt') || 0, hold.get(p.id) || 0) > Date.now();
 async function enrich(M, fetchFn, budget, pages, hold) {
   let n = 0, down = 0;
   const t0 = Date.now();
@@ -419,7 +422,7 @@ async function enrich(M, fetchFn, budget, pages, hold) {
     }
     down = 0;
     if (d && typeof d === 'object' && cleanStats(d.st)) d.sa = Date.now();
-    if (d === 'odd' && hold && kindOf(id) === 'tt') { hold.set(id, Date.now() + DAY); hold.set('tt', Date.now() + 15 * 60000); continue; }
+    if (d === 'odd' && hold && siteOf(p) === 'tt') { hold.set(id, Date.now() + DAY); hold.set('tt', Date.now() + 15 * 60000); continue; }
     if (d === 'odd') {
       // Counted only in memory, so a passing hiccup doesn't change anything; a post that keeps
       // getting odd answers is marked after 4 so it isn't looked up forever.
@@ -434,9 +437,9 @@ async function enrich(M, fetchFn, budget, pages, hold) {
     if (d && d.real && kindOf(id) === 'tt') M.posts[id].url = d.real;
     // For YouTube, TikTok and Reddit the site's own answer is right: it replaces whatever the page gave
     // when it was saved (which can be another page's title and picture on sites that don't reload).
-    if (d && typeof d === 'object' && ['yt', 'tt', 'rd'].includes(kindOf(id))) {
+    if (d && typeof d === 'object' && (d.prof || ['yt', 'tt', 'rd'].includes(kindOf(id)))) {
       const c = cleanPost(id, { ...d, saved: p.saved, url: p.url }), q = M.posts[id];
-      for (const k of ['title', 'name', 'thumb']) if (c[k]) q[k] = c[k];
+      for (const k of ['title', 'name', 'thumb', ...(d.prof ? ['handle', 'text', 'av', 'site'] : [])]) if (c[k]) q[k] = c[k];
       if (c.thumb) { if (c.w) { q.w = c.w; q.h = c.h; } else { delete q.w; delete q.h; } }
     }
   }
@@ -509,7 +512,7 @@ async function lookupLink(id, p, fetchFn, pages) {
     }
     return out;
   }
-  if (kind === 'tt') {
+  if (kind === 'tt' || ttUser({ id, url: p.url })) {
     // TikTok's page carries the post's details as JSON (its embed service no longer does).
     // The details end past 420,000 characters, so nearly the whole page is needed.
     const got = {};
@@ -525,6 +528,10 @@ async function lookupLink(id, p, fetchFn, pages) {
       const v = d && d.__DEFAULT_SCOPE__ && d.__DEFAULT_SCOPE__['webapp.video-detail'];
       s = v && v.itemInfo && v.itemInfo.itemStruct;
     } catch {}
+    // A profile: its name, bio and round picture. (The page's own title is the same for every one.)
+    const ud = !s && d && d.__DEFAULT_SCOPE__ && d.__DEFAULT_SCOPE__['webapp.user-detail'], us = ud && ud.userInfo && ud.userInfo.user;
+    if (us && /^[\w.]{1,40}$/.test(us.uniqueId || '')) return { prof: true, title: 'TikTok profile', name: str(us.nickname || us.uniqueId, 80), handle: us.uniqueId, text: str(us.signature, MAX_TEXT),
+      av: webUrl(us.avatarMedium || us.avatarLarger || us.avatarThumb), site: 'TikTok', ...(kind === 'tt' ? { real: 'https://www.tiktok.com/@' + us.uniqueId } : {}) };
     if (!s) return d && d.__DEFAULT_SCOPE__ ? null : 'odd';   // a real TikTok page without the video: gone or private. Otherwise a check page
     const a = s.author || {}, vid = s.video || {}, im = s.imagePost && (s.imagePost.cover || (s.imagePost.images || [])[0]);
     const still = im && im.imageURL && (im.imageURL.urlList || [])[0];   // a photo post
@@ -570,7 +577,9 @@ async function lookupLink(id, p, fetchFn, pages) {
 // TikTok's picture links stop working after two days. The PC keeps a small copy of each picture and
 // puts it in your private repository (pics/), where every device can get it. pk on a post: it's there.
 const PICS = 'pics/';
-const picPath = id => /^tt:\w{5,25}$/.test(id) ? PICS + 'tt-' + id.slice(3) + '.webp' : '';
+const picPath = id => { const m = /^(tt|w):(\w{5,25})$/.exec(id); return m ? PICS + m[1] + '-' + m[2] + '.webp' : ''; };
+// The picture to keep a copy of: a TikTok's, or a TikTok profile's round one. '' for anything else.
+const picUrl = p => ttUser(p) ? p.av || '' : kindOf(p.id) === 'tt' ? p.thumb || '' : '';
 // The picture; null when it isn't there; undefined when it couldn't be fetched just now.
 async function fetchPic(cfg, id, fetchFn) {
   const path = picPath(id);
@@ -760,7 +769,7 @@ async function syncNow(ad, opts = {}) {
         ...inboxE.map(e => ({ path: e.path, mode: '100644', type: 'blob', sha: null })),
         ...pics,
         // Pictures of posts that are gone for good go too.
-        ...(kept => files.map(x => x.path).filter(x => /^pics\/tt-\w{5,25}\.webp$/.test(x) && !kept.has(x)).map(path => ({ path, mode: '100644', type: 'blob', sha: null })))(new Set(Object.keys(M.idx).map(picPath)))
+        ...(kept => files.map(x => x.path).filter(x => /^pics\/(?:tt|w)-\w{5,25}\.webp$/.test(x) && !kept.has(x)).map(path => ({ path, mode: '100644', type: 'blob', sha: null })))(new Set(Object.keys(M.idx).map(picPath)))
       ];
       const t = await call('/git/trees', { method: 'POST', body: JSON.stringify({ base_tree: tree.sha, tree: entries }) });
       const c = await call('/git/commits', { method: 'POST', body: JSON.stringify({ message: 'Sync from ' + (opts.device || 'a device'), tree: t.sha, parents: [commit] }) });
@@ -800,7 +809,7 @@ function sync(ad, opts) {
   return running;
 }
 
-const PF = { picPath, fetchPic, RX, KINDS, kindOf, isId, parseLink, pageInfo, lookupLink, MAX_TEXT, NEW_FOLDER, NEW_NAME, empty, cleanPost, fromBackup, toBackup, listText, snap, fp, merge, mergeDetails, parseInbox, applyInbox, lookup, needsLookup, enrich, describe, validRepo, validKey, cleanKey, sync, syncNow, newId, TRASH, TRASH_NAME, KEEP_DAYS, tidyBin, binned };
+const PF = { ttUser, siteOf, picUrl, picPath, fetchPic, RX, KINDS, kindOf, isId, parseLink, pageInfo, lookupLink, MAX_TEXT, NEW_FOLDER, NEW_NAME, empty, cleanPost, fromBackup, toBackup, listText, snap, fp, merge, mergeDetails, parseInbox, applyInbox, lookup, needsLookup, enrich, describe, validRepo, validKey, cleanKey, sync, syncNow, newId, TRASH, TRASH_NAME, KEEP_DAYS, tidyBin, binned };
 // Everything to show in the viewer for a post, looked up when it's opened (nothing is stored):
 // X: every photo, and videos/GIFs as a playable MP4 (the best one up to 1280 wide); YouTube: its
 // player. null: nothing playable here (open it on the site); undefined: couldn't reach the look-up.

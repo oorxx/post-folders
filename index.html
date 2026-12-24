@@ -329,7 +329,7 @@ const core = typeof PF === 'object' && PF && ['sync', 'needsLookup', 'fp', 'clea
 const NEWF = /^New folder from X( \d+)?$/;
 const noAv = new Set();   // posts whose profile picture wouldn't load: shown with the letter
 const noPic = new Set();  // other sites' pictures that would not load: left out
-const picId = p => p.id + '|' + (p.pk ? 1 : 0) + (p.thumb || '');   // a new picture for the same post gets its own chance
+const picId = p => p.id + '|' + (p.pk ? 1 : 0) + (ttUser(p) ? p.av || '' : p.thumb || '');   // a new picture for the same post gets its own chance
 const hasPic = p => (/^https:\/\//.test(p.thumb || '') || !!p.pk) && !noPic.has(picId(p));
 // TikTok pictures: the copy the PC keeps in your repository (TikTok's own links stop working after two
 // days), fetched when the card comes near the screen and kept on this device.
@@ -363,7 +363,7 @@ async function showPic(im) {
   if (!im.isConnected) return;   // drawn again meanwhile
   im.removeAttribute('data-pic');
   if (kept.has(id)) im.src = kept.get(id);
-  else if (p && /^https:\/\//.test(p.thumb || '')) im.src = p.thumb;
+  else if (p && /^https:\/\//.test((ttUser(p) ? p.av : p.thumb) || '')) im.src = ttUser(p) ? p.av : p.thumb;
   else im.dispatchEvent(new Event('error'));
 }
 const NO_CORE = 'Sync is unavailable until the app can reload while online.';
@@ -404,6 +404,7 @@ const lo = {
 };
 const C = core || lo;
 const KINDS = C.KINDS || { x: 'X' }, kindOf = id => C.kindOf ? C.kindOf(id) : 'x';
+const ttUser = p => C.ttUser ? C.ttUser(p) : '', siteOf = p => C.siteOf ? C.siteOf(p) : kindOf(p.id);   // a TikTok profile's name; what a card says it's from
 const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return 'Link'; } };
 // Every link in a piece of text, once each (X posts only if the engine didn't load).
 function links(text) {
@@ -818,10 +819,10 @@ function view() {
   if (cur === TR) return l.filter(isBin).sort((a, b) => (+b.da || 0) - (+a.da || 0));
   l = cur === 'all' ? l.filter(p => !isBin(p)) : l.filter(p => p.folders.includes(cur));
   if (show !== 'all') l = l.filter(p => (+p.seen > 0) === (show === 'seen'));
-  if (from !== 'all') l = l.filter(p => kindOf(p.id) === from);
+  if (from !== 'all') l = l.filter(p => siteOf(p) === from);
   if (q) {
     const t = q.toLowerCase();
-    l = l.filter(p => [p.name, p.handle, p.text, p.title, p.site, p.url, KINDS[kindOf(p.id)], ...valid(p).map(fname)].join(' ').toLowerCase().includes(t));
+    l = l.filter(p => [p.name, p.handle, p.text, p.title, p.site, p.url, KINDS[siteOf(p)], ...valid(p).map(fname)].join(' ').toLowerCase().includes(t));
   }
   const by = {
     saved: (a, b) => (b.saved || 0) - (a.saved || 0),
@@ -937,7 +938,7 @@ function pic(u, size) {
 const ratio = p => p.w > 0 && p.h > 0 ? Math.min(2, Math.max(.8, p.w / p.h)).toFixed(4) : '1.7778';
 function media(p, url) {
   if (kindOf(p.id) !== 'x') {
-    if (!hasPic(p)) return '';
+    if (ttUser(p) || !hasPic(p)) return '';   // a profile's picture is the round one
     const src = !p.pk ? `src="${esc(p.thumb)}"` : kept.has(p.id) ? `src="${esc(kept.get(p.id))}"` : `data-pic="${esc(p.id)}"`;
     if (kindOf(p.id) === 'yt' || (PF.canPlay && PF.canPlay(p.id, p.url))) return `<button type="button" class="media" data-act="view" style="aspect-ratio:${ratio(p)}" aria-label="Play the video"><img ${src} loading="lazy" decoding="async" alt=""><span class="play" aria-hidden="true"></span></button>`;
     return `<a class="media" href="${esc(url)}" target="_blank" rel="noopener" style="aspect-ratio:${ratio(p)}"><img ${src} loading="lazy" decoding="async" alt="">${p.video ? '<span class="play" aria-hidden="true"></span>' : ''}</a>`;
@@ -952,7 +953,7 @@ function media(p, url) {
 }
 
 function card(p) {
-  const kind = kindOf(p.id), isX = kind === 'x', pre = kind === 'rd' ? 'r/' : '@';
+  const kind = kindOf(p.id), isX = kind === 'x', site = siteOf(p), prof = !!ttUser(p), pre = kind === 'rd' ? 'r/' : '@';
   const url = /^https?:\/\//.test(p.url || '') ? p.url : `https://x.com/i/web/status/${p.id}`;
   const big = media(p, url);
   const v = valid(p);
@@ -963,16 +964,16 @@ function card(p) {
   const L = String(p.name || p.handle || p.title || p.site || '?').charAt(0).toUpperCase();
   const seen = +p.seen > 0;
   return `<article class="post${seen ? ' seen' : ''}" data-id="${esc(p.id)}">
-    <div class="av" aria-hidden="true" data-l="${esc(L)}">${(isX ? /^https:\/\/pbs\.twimg\.com\/profile_images\// : /^https:\/\//).test(p.av || '') && !noAv.has(p.id) ? `<img src="${esc(p.av)}" alt="" loading="lazy" decoding="async">` : esc(L)}${p.video && !big ? '<i>Video</i>' : ''}</div>
+    <div class="av" aria-hidden="true" data-l="${esc(L)}">${prof && p.pk && !noAv.has(picId(p)) ? `<img ${kept.has(p.id) ? `src="${esc(kept.get(p.id))}"` : `data-pic="${esc(p.id)}"`} alt="" decoding="async">` : (isX ? /^https:\/\/pbs\.twimg\.com\/profile_images\// : /^https:\/\//).test(p.av || '') && !noAv.has(prof ? picId(p) : p.id) ? `<img src="${esc(p.av)}" alt="" loading="lazy" decoding="async">` : esc(L)}${p.video && !big ? '<i>Video</i>' : ''}</div>
     <div>
-      <div class="who">${isX ? '' : `<span class="kind k-${kind}">${KINDS[kind]}</span>`}<b>${esc(who)}</b>${p.handle && p.name ? `<span>${pre}${esc(p.handle)}</span>` : ''}${p.time ? `<span>${esc(fmt(p.time))}</span>` : ''}<span>Saved ${esc(fmt(p.saved))}</span></div>
+      <div class="who">${isX ? '' : `<span class="kind k-${site}">${KINDS[site]}</span>`}<b>${esc(who)}</b>${p.handle && p.name ? `<span>${pre}${esc(p.handle)}</span>` : ''}${p.time ? `<span>${esc(fmt(p.time))}</span>` : ''}<span>Saved ${esc(fmt(p.saved))}</span></div>
       ${p.title ? `<p class="ttl">${esc(p.title)}</p>` : ''}
       ${textBlock(p)}
       ${statsLine(kind, p)}
       ${big}
       ${isBin(p) ? binLine(p) : others.length ? `<div class="tags">${others.map(f => `<span>${esc(fname(f))}</span>`).join('')}</div>` : ''}
       <div class="acts">
-        <a href="${esc(url)}" target="_blank" rel="noopener">${kind === 'w' ? 'Open page' : 'Open on ' + KINDS[kind]}</a>
+        <a href="${esc(url)}" target="_blank" rel="noopener">${site === 'w' ? 'Open page' : 'Open on ' + KINDS[site]}</a>
         <button type="button" class="ghost" data-act="link">Copy link</button>
         ${isBin(p) ? `<button type="button" class="ghost restb" data-act="restore">Restore</button>
         <button type="button" class="ghost danger" data-act="forgood">Delete now</button>` : `${kind !== 'x' && PF.canPlay && PF.canPlay(p.id, p.url) && !hasPic(p) ? '<button type="button" class="ghost" data-act="view">▶ Play</button>' : ''}${kind === 'x' && /^\d{5,25}$/.test(p.id) ? `<a class="likeb" href="https://x.com/intent/like?tweet_id=${p.id}" target="_blank" rel="noopener">♥ Like</a>` : ''}<button type="button" class="ghost seenb" data-act="seen" aria-pressed="${seen}">${seen ? '✓ Seen' : 'Mark seen'}</button>
@@ -1126,7 +1127,7 @@ $('#list').addEventListener('error', e => {
     if (i.getAttribute('src') !== p.thumb) { i.src = p.thumb; return; }
   }
   const avBox = i.closest('.av');
-  if (avBox) { if (el) noAv.add(el.dataset.id); i.replaceWith(document.createTextNode(avBox.dataset.l || '?')); return; }
+  if (avBox) { if (el) noAv.add(p && ttUser(p) ? picId(p) : el.dataset.id); i.replaceWith(document.createTextNode(avBox.dataset.l || '?')); return; }
   if (p && kindOf(p.id) !== 'x' && i.closest('.media')) { noPic.add(picId(p)); i.closest('.media').remove(); return; }
   const box = i.closest('.media');
   if (box) box.classList.add('broken');
@@ -1311,7 +1312,7 @@ $('#ddel').addEventListener('click', async () => {
 });
 
 // ---------- backups (same format as the PC extension) ----------
-const dsig = p => [p.handle, p.name, p.time, p.thumb, p.av, p.w, p.h, p.video ? 1 : 0, p.lk ? 1 : 0, p.partial ? 1 : 0, String(p.text || '').length, +p.seen || 0, +p.sa || 0, ...(+p.da > 0 ? ['bin' + p.da] : [])].join('|');
+const dsig = p => [p.pk ? 1 : 0, p.handle, p.name, p.time, p.thumb, p.av, p.w, p.h, p.video ? 1 : 0, p.lk ? 1 : 0, p.partial ? 1 : 0, String(p.text || '').length, +p.seen || 0, +p.sa || 0, ...(+p.da > 0 ? ['bin' + p.da] : [])].join('|');
 $('#import').addEventListener('change', async e => {
   const file = e.target.files[0];
   e.target.value = '';
