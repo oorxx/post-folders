@@ -446,6 +446,26 @@ async function enrich(M, fetchFn, budget, pages, hold) {
   return n;
 }
 
+// Only the counts of one post, for keeping them fresh: { st, sa }; { at } when there are none to be had
+// (gone, private, or the site doesn't say), so the old ones stay; undefined: couldn't ask just now.
+const hasCounts = p => !!p && STATS.has(kindOf(p.id)) && !ttUser(p);
+const oddRun = {};   // odd answers in a row, per site
+async function counts(p, fetchFn, pages, hold) {
+  const k = kindOf(p.id);
+  if (!STATS.has(k) || (k !== 'x' && !pages) || held(p, hold) || (hold && hold.get(k) > Date.now())) return undefined;
+  const d = k === 'x' ? await lookup(p.id, fetchFn) : await lookupLink(p.id, p, fetchFn, pages);
+  if (d === undefined) return undefined;
+  // An odd answer: leave this post alone for a while; and its whole site, if it's TikTok (a check page) or
+  // the third in a row (too many questions).
+  oddRun[k] = d === 'odd' ? (oddRun[k] || 0) + 1 : 0;
+  if (d === 'odd') {
+    if (hold) { hold.set(p.id, Date.now() + (k === 'tt' ? DAY : DAY / 4)); if (k === 'tt' || oddRun[k] >= 3) hold.set(k, Date.now() + 15 * 60000); }
+    return undefined;
+  }
+  const st = cleanStats(d && d.st);
+  return st ? { st, sa: Date.now() } : { at: Date.now() };
+}
+
 // ---------- other links ----------
 // Same answers as lookup(): details, null (gone or private), undefined (offline), 'odd'.
 // Sent without your logins, except to Instagram and Threads (login: true), which show nothing to a stranger.
@@ -809,7 +829,7 @@ function sync(ad, opts) {
   return running;
 }
 
-const PF = { ttUser, siteOf, picUrl, picPath, fetchPic, RX, KINDS, kindOf, isId, parseLink, pageInfo, lookupLink, MAX_TEXT, NEW_FOLDER, NEW_NAME, empty, cleanPost, fromBackup, toBackup, listText, snap, fp, merge, mergeDetails, parseInbox, applyInbox, lookup, needsLookup, enrich, describe, validRepo, validKey, cleanKey, sync, syncNow, newId, TRASH, TRASH_NAME, KEEP_DAYS, tidyBin, binned };
+const PF = { ttUser, siteOf, picUrl, picPath, fetchPic, RX, KINDS, kindOf, isId, parseLink, pageInfo, lookupLink, MAX_TEXT, NEW_FOLDER, NEW_NAME, empty, cleanPost, fromBackup, toBackup, listText, snap, fp, merge, mergeDetails, parseInbox, applyInbox, lookup, needsLookup, counts, hasCounts, enrich, describe, validRepo, validKey, cleanKey, sync, syncNow, newId, TRASH, TRASH_NAME, KEEP_DAYS, tidyBin, binned };
 // Everything to show in the viewer for a post, looked up when it's opened (nothing is stored):
 // X: every photo, and videos/GIFs as a playable MP4 (the best one up to 1280 wide); YouTube: its
 // player. null: nothing playable here (open it on the site); undefined: couldn't reach the look-up.

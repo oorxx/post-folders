@@ -801,7 +801,7 @@ function statsLine(kind, p) {
   const bits = words.filter(([k]) => Number.isFinite(st[k]) && (st[k] > 0 || k === 'l' || k === 'v'))
     .map(([k, one, many]) => `<span class="s-${k}"><b>${nf.format(st[k])}</b> ${st[k] === 1 ? one : many || one + 's'}</span>`);
   if (!bits.length) return '';
-  const when = p.sa ? new Date(p.sa).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+  const when = p.sa ? new Date(p.sa).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
   return `<div class="stats" title="${when ? 'As of ' + when : ''}">${bits.join('')}</div>`;
 }
 const statOf = (p, k) => (p && p.st && +p.st[k]) || 0;
@@ -838,7 +838,57 @@ function view() {
 }
 let seenOpen = localStorage.getItem('pf-seen-open') !== '0';   // the Seen section folded or not
 
-function render() { draw(); watchPics(); }
+// ---------- fresh counts ----------
+// X posts on screen get their counts read again when they're over 15 minutes old, only while the app is
+// open; the new numbers go in place, so nothing moves. (Other sites' come from the PC.) They're kept on
+// this device until the PC's newer ones arrive.
+let live = {};
+try { live = JSON.parse(localStorage.getItem('pf-live')) || {}; } catch {}
+function addLive() {
+  for (const id in live) {
+    const p = posts[id];
+    if (p && +live[id].sa > (+p.sa || 0)) posts[id] = { ...p, st: live[id].st, sa: live[id].sa };
+  }
+}
+const inView = new Set(), asked = new Map();
+let countT = 0, counting = false;
+const viewer = new IntersectionObserver(es => {
+  for (const e of es) if (e.isIntersecting) inView.add(e.target.dataset.id); else inView.delete(e.target.dataset.id);
+  countsSoon(600);   // once scrolling settles
+});
+function countsSoon(ms) { clearTimeout(countT); countT = document.hidden ? 0 : setTimeout(freshCounts, ms); }
+async function freshCounts() {
+  if (counting || !core || typeof core.counts !== 'function' || !prevOn || navigator.onLine === false) return countsSoon(60000);
+  counting = true;
+  try {
+    const now = Date.now();
+    const ids = [...inView].filter(id => posts[id] && kindOf(id) === 'x' && now - (+posts[id].sa || 0) > 15 * 60000 && now - (asked.get(id) || 0) > 5 * 60000);
+    for (let i = 0; i < ids.length && !document.hidden; i += 3) {
+      const part = ids.slice(i, i + 3);
+      for (const id of part) asked.set(id, now);
+      const got = await Promise.all(part.map(id => core.counts(posts[id], (u, o) => fetch(u, { ...o, ...(AbortSignal.timeout ? { signal: AbortSignal.timeout(15000) } : {}) }), false).catch(() => undefined)));
+      if (!got.some(Boolean)) break;   // nobody answers: later
+      part.forEach((id, k) => {
+        if (!got[k] || !got[k].st || !posts[id]) return;
+        live[id] = got[k];
+        posts[id] = { ...posts[id], ...got[k] };
+        const old = document.querySelector(`#list .post[data-id="${CSS.escape(id)}"] .stats`), t = document.createElement('template');
+        t.innerHTML = statsLine('x', posts[id]);
+        if (old && t.content.firstElementChild) old.innerHTML = t.content.firstElementChild.innerHTML;
+      });
+    }
+    if (ids.length) {
+      // Not needed any more once the synced copy is newer or the post is gone; the latest 300 at most.
+      const keep = Object.entries(live).filter(([id, l]) => posts[id] && !(+posts[id].sa > +l.sa)).sort((a, b) => b[1].sa - a[1].sa).slice(0, 300);
+      live = Object.fromEntries(keep);
+      try { localStorage.setItem('pf-live', JSON.stringify(live)); } catch {}
+    }
+  } finally { counting = false; countsSoon(60000); }
+}
+document.addEventListener('visibilitychange', () => countsSoon(300));
+function watchCounts() { viewer.disconnect(); inView.clear(); for (const el of document.querySelectorAll('#list .post')) viewer.observe(el); }
+
+function render() { addLive(); draw(); watchPics(); watchCounts(); }
 function draw() {
   prevOn = !!core && cfgNow().previews !== false;
   if (cur !== 'all' && !folders.some(f => f.id === cur)) cur = 'all';
