@@ -1,6 +1,6 @@
 {
-  "name": "Post folders",
-  "short_name": "Folders",
+  "name": "Strayfold",
+  "short_name": "Strayfold",
   "description": "Private bookmark folders for posts from X, stored on this device.",
   "start_url": "./",
   "scope": "./",

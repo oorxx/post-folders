@@ -5,18 +5,20 @@
 <!-- X's video server refuses requests that name another site, so this page names none (YouTube's player, which needs it, gets it on its own frame). -->
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>My post folders</title>
+<title>Strayfold</title>
 <meta name="description" content="Private bookmark folders for posts from X, kept in step with your PC.">
-<meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#eef2f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#151c22" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Folders">
+<meta name="apple-mobile-web-app-title" content="Strayfold">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <style>
+:root{--sat:1;--down:0}
+[data-look=black]{--sat:0;--down:10}[data-look=dark]{--sat:0;--down:-5}[data-look=light]{--sat:0;--down:0}
 :root{color-scheme:light dark;
   --bg:light-dark(#f5f5f7,#000);--card:light-dark(#fff,#1c1c1e);--ink:light-dark(#1d1d1f,#f5f5f7);--mute:light-dark(#6e6e73,#98989d);
   --hair:light-dark(rgba(0,0,0,.1),rgba(255,255,255,.12));--fill:light-dark(rgba(118,118,128,.12),rgba(118,118,128,.24));--fillH:light-dark(rgba(118,118,128,.2),rgba(118,118,128,.34));--hov:light-dark(rgba(0,0,0,.04),rgba(255,255,255,.06));
@@ -28,10 +30,10 @@ body{background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMac
 .band{padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
 input,select,button,textarea{font:inherit;font-size:16px;color:inherit}
 button{min-height:44px;padding:0 18px;border-radius:9999px;border:0;background:var(--blue);color:var(--on);font-weight:600;cursor:pointer;transition:background-color .2s,transform .12s}
-button:hover{background:var(--blueH)}
+button:active{background:var(--blueH)}
 button:active{transform:scale(.97)}
 .ghost{background:var(--fill);color:var(--ink);font-weight:500}
-.ghost:hover{background:var(--fillH)}
+.ghost:active{background:var(--fillH)}
 :focus-visible{outline:3px solid rgba(142,142,147,.5);outline-offset:2px}
 header{padding-top:max(18px,env(safe-area-inset-top,0px));padding-bottom:14px}
 .hin{max-width:1240px;margin:0 auto}
@@ -52,7 +54,7 @@ h1{margin:0;font-size:clamp(28px,7vw,34px);font-weight:700;letter-spacing:-.025e
 .lab{font-size:13px;font-weight:600;color:var(--mute);margin:0 0 -4px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{min-height:36px;padding:0 14px;border-radius:9999px;background:var(--fill);color:var(--ink);font-weight:500;font-size:15px}
-.chip:hover{background:var(--fillH)}
+.chip:active{background:var(--fillH)}
 .chip[aria-pressed=true]{background:var(--blue);color:var(--on)}
 .chip.add{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px rgba(142,142,147,.45)}
 .hs{margin:0 0 14px;padding:12px 14px;border-radius:14px;background:rgba(142,142,147,.12);color:var(--ink);font-size:14px;line-height:1.45}.hs b{display:block;margin-bottom:2px}
@@ -62,7 +64,7 @@ h1{margin:0;font-size:clamp(28px,7vw,34px);font-weight:700;letter-spacing:-.025e
 .nav{position:sticky;top:0;z-index:4;background:var(--glass);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);border-bottom:.5px solid var(--hair)}
 #folders{max-width:1240px;margin:0 auto;display:flex;gap:6px;overflow-x:auto;padding-block:10px;scrollbar-width:none}
 .f{flex:none;display:flex;gap:6px;align-items:center;min-height:34px;padding:0 14px;border-radius:9999px;background:var(--fill);color:var(--ink);font-weight:500;font-size:15px;white-space:nowrap}
-.f:hover{background:var(--fillH)}
+.f:active{background:var(--fillH)}
 .f span{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
 .f[aria-current=true]{background:var(--blue);color:var(--on)}
 .f[aria-current=true] span{color:var(--on);opacity:.7}
@@ -80,7 +82,7 @@ h2{margin:0;font-size:clamp(24px,6vw,30px);font-weight:700;letter-spacing:-.025e
 .post+.post::before{content:"";position:absolute;top:0;left:66px;right:0;border-top:.5px solid var(--hair)}
 .av{width:40px;height:40px;border-radius:50%;background:var(--fill);color:var(--ink);display:grid;place-items:center;font-weight:600;font-size:17px;position:relative}
 .av img{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;object-fit:cover}
-.av i{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff;font:600 10px/1 -apple-system,system-ui,sans-serif;font-style:normal;padding:3px 4px;border-radius:5px}
+.av i{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.55);color:#fff;font:600 10px/1 -apple-system,system-ui,sans-serif;font-style:normal;padding:3px 4px;border-radius:5px}
 .who{display:flex;flex-wrap:wrap;gap:0 6px;align-items:baseline}
 .who b{font-weight:600}
 .who span{color:var(--mute);font-size:14px}
@@ -88,12 +90,12 @@ h2{margin:0;font-size:clamp(24px,6vw,30px);font-weight:700;letter-spacing:-.025e
 .txt.none{color:var(--mute)}
 .txt.open{display:block;-webkit-line-clamp:unset;overflow:visible}
 .more{min-height:32px;padding:0;background:none;color:var(--ink);font-weight:500;font-size:15px}
-.more:hover{background:none;text-decoration:underline}
+.more:active{background:none;text-decoration:underline}
 .part{margin:4px 0 0;color:var(--mute);font-size:13px}
 .ph{margin:8px 0 0;max-width:560px;padding:14px 16px;border-radius:16px;background:var(--fill);color:var(--mute);font-size:14px;animation:breathe 1.6s ease-in-out infinite}
 @keyframes breathe{50%{opacity:.5}}
 .media{position:relative;display:block;width:100%;max-width:560px;min-height:0;margin-top:10px;padding:0;border-radius:16px;overflow:hidden;background:var(--fill);border:.5px solid var(--hair);cursor:zoom-in;transition:opacity .2s}
-.media:hover{background:var(--fill)}
+.media:active{background:var(--fill)}
 .media:active{transform:none;opacity:.85}
 a.media{cursor:pointer}
 .media img{display:block;width:100%;height:100%;object-fit:cover}
@@ -104,13 +106,13 @@ a.media{cursor:pointer}
 .kind{font-size:11px;font-weight:700;padding:1px 7px;border-radius:9999px;background:var(--fill)}.k-yt{background:#ff0033;color:#fff}.k-rd{background:#ff4500;color:#fff}.k-tt,.k-th{background:#111;color:#fff;box-shadow:inset 0 0 0 1px #444}.k-ig{background:#d6249f;color:#fff}.k-w{background:var(--blue);color:var(--on)}.kind.kind{font-size:11.5px;font-weight:600;letter-spacing:.01em;line-height:1.5;padding:0 8px;border-radius:9999px;box-shadow:none;background:var(--fill);color:var(--mute)}.kind.k-yt{background:light-dark(rgba(255,0,51,.09),rgba(255,70,90,.15));color:light-dark(#c4002a,#ff8597)}.kind.k-ig{background:light-dark(rgba(214,36,159,.09),rgba(230,80,180,.15));color:light-dark(#a8197c,#f59ad6)}.kind.k-rd{background:light-dark(rgba(255,69,0,.09),rgba(255,110,50,.15));color:light-dark(#c13600,#ffa37a)}.kind.k-tt,.kind.k-th{background:var(--fill);color:var(--ink);box-shadow:none}.kind.k-w{background:var(--fill);color:var(--mute)}.ttl{font-weight:700;margin:4px 0 2px;line-height:1.3}.seenb[aria-pressed="true"]{color:var(--ink);font-weight:600}
 .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}
 .acts a{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:9999px;background:var(--blue);color:var(--on);font-weight:600;text-decoration:none;font-size:15px}
-.acts a:hover{background:var(--blueH)}
+.acts a:active{background:var(--blueH)}
 .acts button{min-height:36px;padding:0 14px;font-size:15px}
 .tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
 .tags span{font-size:12px;font-weight:500;padding:3px 9px;border-radius:9999px;background:rgba(142,142,147,.12);color:var(--ink)}
 .pickm{grid-column:1/-1;margin-top:6px;border-radius:14px;padding:6px;background:var(--pop);-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);border:.5px solid var(--hair);box-shadow:0 14px 40px var(--shadow);animation:pop .18s cubic-bezier(.2,.8,.2,1)}
 .pickm label{display:flex;gap:12px;align-items:center;min-height:44px;padding:0 10px;border-radius:10px;cursor:pointer;font-weight:500}
-.pickm label:hover{background:var(--hov)}
+.pickm label:active{background:var(--hov)}
 .pickm input{width:20px;height:20px;accent-color:var(--ink)}
 @keyframes pop{from{opacity:0;transform:translateY(-4px) scale(.97)}}
 .empty{padding:36px 20px;text-align:center;color:var(--mute)}
@@ -157,7 +159,7 @@ footer h3{margin:0;font-size:17px;font-weight:600}
 footer p{margin:0;color:var(--mute);font-size:15px;max-width:68ch}
 .brow{display:flex;flex-wrap:wrap;gap:8px}
 .file{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:9999px;background:var(--fill);cursor:pointer;font-weight:500}
-.file:hover{background:var(--fillH)}
+.file:active{background:var(--fillH)}
 .file input{position:absolute;opacity:0;width:1px;height:1px}
 .file:focus-within{outline:3px solid rgba(142,142,147,.5)}
 #bmsg{font-size:14px;color:var(--ink)}
@@ -170,7 +172,7 @@ dialog h3{margin:0 0 14px;font-size:18px;font-weight:600}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
 .sp{flex:1}
 .danger{color:#ff3b30;background:rgba(255,59,48,.12)}
-.danger:hover{background:rgba(255,59,48,.2)}
+.danger:active{background:rgba(255,59,48,.2)}
 #toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;align-items:center;gap:12px;background:var(--pop);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);color:var(--ink);padding:6px 6px 6px 16px;border-radius:9999px;border:.5px solid var(--hair);box-shadow:0 12px 40px var(--shadow);z-index:9;width:max-content;max-width:calc(100vw - 32px)}
 #toast[hidden]{display:none}
 #lb{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:max(60px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) max(24px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));border-radius:0;background:var(--glass);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);box-shadow:none;place-items:center;cursor:zoom-out}
@@ -178,14 +180,14 @@ dialog h3{margin:0 0 14px;font-size:18px;font-weight:600}
 #lb::backdrop{background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 #lbimg{max-width:100%;max-height:100%;object-fit:contain;border-radius:14px;box-shadow:0 20px 60px var(--shadow)}
 #lbx{position:absolute;top:max(12px,env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));width:40px;min-height:40px;height:40px;padding:0;border-radius:50%;background:var(--fill);color:var(--ink);display:grid;place-items:center}
-#lbx:hover{background:var(--fillH)}
+#lbx:active{background:var(--fillH)}
 @keyframes fade{from{opacity:0}}
 #toast button{min-height:34px;font-size:15px}
 @media(min-width:860px){.tools{width:auto}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-/* Soft colour per action, so each is easy to tell apart at a glance */:root{--t-orange:light-dark(#b35c00,#ffb340);--t-orange-bg:light-dark(rgba(255,149,0,.13),rgba(255,159,10,.16));  --t-blue:light-dark(#0a6fc2,#6cc4ff);--t-blue-bg:light-dark(rgba(10,111,194,.11),rgba(108,196,255,.15));  --t-red:light-dark(#c4332b,#ff8a80);--t-red-bg:light-dark(rgba(255,59,48,.09),rgba(255,69,58,.13));  --t-green:light-dark(#1f7a3a,#7ee29b);--t-green-bg:light-dark(rgba(52,199,89,.12),rgba(48,209,88,.15));  --t-pink:light-dark(#b0306a,#ff8fbf);--t-pink-bg:light-dark(rgba(255,45,135,.1),rgba(255,55,140,.15));  --t-lilac:light-dark(#6a4bc4,#c3b1ff);--t-lilac-bg:light-dark(rgba(120,90,230,.1),rgba(150,120,255,.16))}.acts button[data-act=seen]{background:var(--t-orange-bg);color:var(--t-orange)}.acts button[data-act=seen][aria-pressed=true]{background:var(--t-orange);color:light-dark(#fff,#1c1200);font-weight:600}.acts button[data-act=pick]{background:var(--t-blue-bg);color:var(--t-blue)}.acts button[data-act=rm]{background:var(--t-red-bg);color:var(--t-red)}.acts button[data-act=copy]{background:var(--t-green-bg);color:var(--t-green)}.acts a.likeb{background:var(--t-pink-bg);color:var(--t-pink)}.acts button[data-act=play]{background:var(--t-pink-bg);color:var(--t-pink)}.acts button[data-act]:hover{filter:brightness(1.12) saturate(1.1)}.tags span{background:var(--t-lilac-bg);color:var(--t-lilac)}/* Seen posts: an orange edge, and only slightly faded, so they stay readable */.post.seen{box-shadow:inset 3px 0 0 var(--t-orange)}.post.seen>*{opacity:.72}
+/* Soft colour per action, so each is easy to tell apart at a glance */:root{--t-orange:light-dark(#b35c00,#ffb340);--t-orange-bg:light-dark(rgba(255,149,0,.13),rgba(255,159,10,.16));  --t-blue:light-dark(#0a6fc2,#6cc4ff);--t-blue-bg:light-dark(rgba(10,111,194,.11),rgba(108,196,255,.15));  --t-red:light-dark(#c4332b,#ff8a80);--t-red-bg:light-dark(rgba(255,59,48,.09),rgba(255,69,58,.13));  --t-green:light-dark(#1f7a3a,#7ee29b);--t-green-bg:light-dark(rgba(52,199,89,.12),rgba(48,209,88,.15));  --t-pink:light-dark(#b0306a,#ff8fbf);--t-pink-bg:light-dark(rgba(255,45,135,.1),rgba(255,55,140,.15));  --t-lilac:light-dark(#6a4bc4,#c3b1ff);--t-lilac-bg:light-dark(rgba(120,90,230,.1),rgba(150,120,255,.16))}.acts button[data-act=seen]{background:var(--t-orange-bg);color:var(--t-orange)}.acts button[data-act=seen][aria-pressed=true]{background:var(--t-orange);color:light-dark(#fff,#1c1200);font-weight:600}.acts button[data-act=pick]{background:var(--t-blue-bg);color:var(--t-blue)}.acts button[data-act=rm]{background:var(--t-red-bg);color:var(--t-red)}.acts button[data-act=copy]{background:var(--t-green-bg);color:var(--t-green)}.acts a.likeb{background:var(--t-pink-bg);color:var(--t-pink)}.acts button[data-act=play]{background:var(--t-pink-bg);color:var(--t-pink)}.acts button[data-act]:active{filter:brightness(1.12) saturate(1.1)}.tags span{background:var(--t-lilac-bg);color:var(--t-lilac)}/* Seen posts: an orange edge, and only slightly faded, so they stay readable */.post.seen{box-shadow:inset 3px 0 0 var(--t-orange)}.post.seen>*{opacity:.72}
 .stats{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0 2px;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums;transition:opacity .2s}.stats.wait{opacity:0;transition:none}.stats b{font-weight:600;color:var(--ink)}.stats .s-l b{color:light-dark(#c4335a,#ff8fab)}.stats .s-v b{color:light-dark(#0a6fc2,#7cc8ff)}.stats .s-r b{color:light-dark(#1f7a3a,#7ee29b)}
-button:not(.ghost):not(.more):not(.f),.acts a,.f[aria-current=true],.chip[aria-pressed=true]{-webkit-backdrop-filter:blur(14px) saturate(1.6);backdrop-filter:blur(14px) saturate(1.6);box-shadow:inset 0 0 0 .5px light-dark(rgba(0,0,0,.08),rgba(255,255,255,.16))}
+button:not(.ghost):not(.more):not(.f),.acts a,.f[aria-current=true],.chip[aria-pressed=true]{box-shadow:inset 0 0 0 .5px light-dark(rgba(0,0,0,.08),rgba(255,255,255,.16))}
 #mv{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:max(64px,calc(env(safe-area-inset-top,0px) + 56px)) max(12px,env(safe-area-inset-right,0px)) max(28px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));border:0;border-radius:0;background:rgba(10,10,12,.82);-webkit-backdrop-filter:blur(30px) saturate(160%);backdrop-filter:blur(30px) saturate(160%);color:#fff;box-shadow:none;box-sizing:border-box}
 #mv[open]{display:grid;grid-template-rows:1fr auto;place-items:center;animation:mvfade .2s ease-out}
 #mv::backdrop{background:none}
@@ -199,7 +201,7 @@ button:not(.ghost):not(.more):not(.f),.acts a,.f[aria-current=true],.chip[aria-p
 #mv .mvc{font:600 14px/1 -apple-system,system-ui,sans-serif;color:rgba(255,255,255,.8);font-variant-numeric:tabular-nums}
 #mv .mvo{margin-left:auto;color:#fff;text-decoration:none;font:600 14px/1 -apple-system,system-ui,sans-serif;padding:11px 14px;border-radius:9999px;background:rgba(255,255,255,.14);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 #mv .mvx,#mv .mvp,#mv .mvnx{width:40px;height:40px;min-height:40px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;color:#fff;background:rgba(255,255,255,.14);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);cursor:pointer}
-#mv .mvx:hover,#mv .mvp:hover,#mv .mvnx:hover,#mv .mvo:hover{background:rgba(255,255,255,.24)}
+#mv .mvx:active,#mv .mvp:active,#mv .mvnx:active,#mv .mvo:active{background:rgba(255,255,255,.24)}
 #mv .mvp,#mv .mvnx{position:absolute;top:50%;margin-top:-20px;display:none}
 #mv .mvp{left:max(10px,env(safe-area-inset-left,0px))}
 #mv .mvnx{right:max(10px,env(safe-area-inset-right,0px))}
@@ -210,12 +212,253 @@ button:not(.ghost):not(.more):not(.f),.acts a,.f[aria-current=true],.chip[aria-p
 .binnote{margin:0 0 14px;color:var(--mute);font-size:15px}
 .binl{margin:8px 0 0;color:var(--mute);font-size:14px}
 .acts .restb{background:light-dark(rgba(52,199,89,.16),rgba(48,209,88,.18));color:light-dark(#1f8a3b,#5fd77e)}
+/* ---------- the look (Dec 2026) ---------- */
+/* Post buttons: one soft grey at rest, the coloured words stay (solid orange still means "seen") */
+.acts button[data-act=seen]:not([aria-pressed=true]):not(:active),.acts button[data-act=pick]:not(:active),.acts button[data-act=rm]:not(:active),.acts button[data-act=copy]:not(:active),.acts button[data-act=play]:not(:active),.acts a.likeb:not(:active){background:var(--fill)}
+.stats .s-l b,.stats .s-v b,.stats .s-r b{color:var(--ink)}
+/* Selected folder: a white pill in the dark, a dark one in light mode */
+:root{--sel:var(--ink);--sel-ink:var(--bg)}
+.f[aria-current=true],.f[aria-current=true]:active{background:var(--sel);color:var(--sel-ink);box-shadow:none;opacity:1}
+.f[aria-current=true] span{color:var(--sel-ink);opacity:.7}
+/* Settings: the same tick box, drawn as a soft switch */
+.chk input{-webkit-appearance:none;appearance:none;box-sizing:border-box;width:38px;height:23px;padding:2px;border-radius:999px;background:var(--fill);transition:background-color .2s}
+.chk input::before{content:"";display:block;width:19px;height:19px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s cubic-bezier(.22,1,.36,1)}
+.chk input:checked{background:#8e8e93}.chk input:checked::before{transform:translateX(15px)}
+
+/* ---------- "Mist" (26 Dec 2026): pale frosted look, the same in Windows' or the iPhone's light and dark mode. The glow is painted; nothing here blurs live except the top bar that already did ---------- */
+:root,:root[data-theme=light],:root[data-theme=dark]{color-scheme:light}
+:root{--m-ink:hsl(from rgb(22 33 43) h calc(s*var(--sat)) max(0, l - var(--down)));--m-glow:255,170,110;--m-hover:rgba(255,255,255,.5);--m-press:rgba(255,255,255,.8);
+  --m-edge:inset 0 0 0 1px rgba(255,255,255,.75);--m-lift:0 1px 2px hsl(from rgb(28 48 64) h calc(s*var(--sat)) max(0, l - var(--down)) / .06),0 6px 16px hsl(from rgb(28 48 64) h calc(s*var(--sat)) max(0, l - var(--down)) / .10);--m-float:0 2px 6px hsl(from rgb(28 48 64) h calc(s*var(--sat)) max(0, l - var(--down)) / .06),0 18px 44px hsl(from rgb(28 48 64) h calc(s*var(--sat)) max(0, l - var(--down)) / .16);
+  --bg:hsl(from rgb(233 238 241) h calc(s*var(--sat)) l);--card:hsl(from rgb(250 252 253) h calc(s*var(--sat)) l);--ink:hsl(from rgb(22 33 43) h calc(s*var(--sat)) max(0, l - var(--down)));--mute:hsl(from rgb(78 90 102) h calc(s*var(--sat)) l);--on:hsl(from rgb(22 33 43) h calc(s*var(--sat)) max(0, l - var(--down)));--hair:hsl(from rgb(22 36 48) h calc(s*var(--sat)) max(0, l - var(--down)) / .11);--hov:hsl(from rgb(22 36 48) h calc(s*var(--sat)) max(0, l - var(--down)) / .05);--fill:hsl(from rgb(22 36 48) h calc(s*var(--sat)) max(0, l - var(--down)) / .05);--fillH:hsl(from rgb(22 36 48) h calc(s*var(--sat)) max(0, l - var(--down)) / .10);
+  --blue:hsl(from rgb(22 36 48) h calc(s*var(--sat)) max(0, l - var(--down)) / .09);--blueH:hsl(from rgb(22 36 48) h calc(s*var(--sat)) max(0, l - var(--down)) / .14);--shadow:hsl(from rgb(28 48 64) h calc(s*var(--sat)) max(0, l - var(--down)) / .20);--glass:hsl(from rgb(236 241 244) h calc(s*var(--sat)) l / .82);--pop:hsl(from rgb(248 250 251) h calc(s*var(--sat)) l);--sel:#fff;--sel-ink:hsl(from rgb(22 33 43) h calc(s*var(--sat)) max(0, l - var(--down)));
+  --t-orange:#944b00;--t-orange-bg:rgba(255,149,0,.15);--t-blue:#0b5ea6;--t-blue-bg:rgba(10,111,194,.11);--t-red:#b3261e;--t-red-bg:rgba(179,38,30,.09);--t-green:#1a6b33;--t-green-bg:rgba(52,199,89,.14);--t-pink:#a32a60;--t-pink-bg:rgba(255,45,135,.10);--t-lilac:#5b3fb0;--t-lilac-bg:rgba(120,90,230,.10)}
+html{background:hsl(from rgb(227 233 236) h calc(s*var(--sat)) l)}
+body{background:none}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,hsl(from rgb(238 242 244) h calc(s*var(--sat)) l),hsl(from rgb(220 228 232) h calc(s*var(--sat)) l) 62%,hsl(from rgb(206 216 222) h calc(s*var(--sat)) l))}
+h1,h2{font-weight:600}
+:focus-visible{outline:2px solid var(--m-ink);outline-offset:2px}
+option{background:#fff;color:var(--m-ink)}
+/* Buttons: quiet ones are white on the page and soft grey on a card; the one main button is ink */
+button,.file{border-radius:12px}
+button:not(.ghost):not(.more):not(.f),.acts a{box-shadow:none}
+button[type=submit]{background:var(--m-ink);color:#fff}
+button[type=submit]:active{background:hsl(from rgb(36 50 62) h calc(s*var(--sat)) max(0, l - var(--down)))}button[type=submit]:active{background:hsl(from rgb(12 20 27) h calc(s*var(--sat)) max(0, l - var(--down)))}
+button:disabled,button:disabled:active{opacity:1;color:var(--mute);background:var(--fill)}
+.ghost:active,.file:active{background:var(--fillH)}
+.tools .ghost,#more,#msg .ghost,.tools select,#search{background:rgba(255,255,255,.62);box-shadow:var(--m-edge)}
+.tools .ghost:active,#more:active,#msg .ghost:active,.tools select:active{background:rgba(255,255,255,.88)}
+.tools select{border-radius:12px;color:var(--ink)}
+.danger,.tools .danger{color:var(--t-red)}.row .danger,.brow .danger{background:var(--t-red-bg)}.row .danger:active,.brow .danger:active{background:rgba(179,38,30,.15)}
+#url,#search,.fld input,#fname{border-radius:12px}
+#url:focus,#search:focus{background:#fff;box-shadow:0 0 0 2px hsl(from rgb(22 36 48) h calc(s*var(--sat)) max(0, l - var(--down)) / .55)}
+.fld input:focus,#fname:focus{background:#fff;box-shadow:0 0 0 2px hsl(from rgb(22 36 48) h calc(s*var(--sat)) max(0, l - var(--down)) / .55)}
+.err,#sst.bad{color:var(--t-red)}
+/* Selected folder: a floating white pill */
+.f{border-radius:14px}
+.f:active{transform:none}
+.f[aria-current=true],.f[aria-current=true]:active{box-shadow:var(--m-lift);font-weight:600}
+.f.bin{opacity:1}
+/* Posts: one near-white card each */
+#list{background:none;box-shadow:none;border-radius:0;gap:10px}
+#list .post,.empty{background:var(--card);border-radius:20px;box-shadow:var(--m-edge),0 1px 2px hsl(from rgb(28 48 64) h calc(s*var(--sat)) max(0, l - var(--down)) / .07)}
+#list .post+.post::before{display:none}
+#list .post.seen{background:hsl(from rgb(250 252 253) h calc(s*var(--sat)) l / .55);box-shadow:inset 3px 0 0 var(--t-orange)}
+.post.seen>*{opacity:1}
+.post.seen .th,.post.seen .media,.post.seen .av{opacity:.75}
+.acts a,.acts button{border-radius:12px}
+.acts button[data-act]:active,.acts a.likeb:active{filter:none}
+.acts button[data-act=seen][aria-pressed=true]{color:#fff}
+.acts .restb{background:var(--t-green-bg);color:var(--t-green)}
+.acts .restb:active{background:rgba(52,199,89,.24)}
+.acts .ghost.danger{background:var(--t-red-bg)}
+.seenhead{border-top:0;padding:14px 16px 6px}
+.seenhead:active{background:none}
+.seenhead .n{opacity:1}
+.nfrow{border:0;border-radius:20px;box-shadow:var(--m-edge),0 1px 2px hsl(from rgb(28 48 64) h calc(s*var(--sat)) max(0, l - var(--down)) / .07)}
+/* Folder picker, windows, messages */
+.pickm{background:hsl(from rgb(248 250 251) h calc(s*var(--sat)) l);-webkit-backdrop-filter:none;backdrop-filter:none;border:0;border-radius:20px;box-shadow:0 0 0 1px hsl(from rgb(22 36 48) h calc(s*var(--sat)) max(0, l - var(--down)) / .06),0 18px 44px hsl(from rgb(28 48 64) h calc(s*var(--sat)) max(0, l - var(--down)) / .20)}
+.pickm label{border-radius:14px}
+.pickm input{accent-color:var(--m-ink)}
+.chk input{background:hsl(from rgb(22 36 48) h calc(s*var(--sat)) max(0, l - var(--down)) / .20)}.chk input:checked{background:var(--m-ink)}
+dialog{background:linear-gradient(180deg,hsl(from rgb(251 252 253) h calc(s*var(--sat)) l),hsl(from rgb(238 243 245) h calc(s*var(--sat)) l));-webkit-backdrop-filter:none;backdrop-filter:none;border-radius:26px;padding:26px;box-shadow:var(--m-float)}
+dialog::backdrop{background:hsl(from rgb(190 203 211) h calc(s*var(--sat)) l / .72);-webkit-backdrop-filter:none;backdrop-filter:none}
+#toast{background:var(--m-ink);-webkit-backdrop-filter:none;backdrop-filter:none;border:0;color:#fff;border-radius:16px;box-shadow:0 12px 30px hsl(from rgb(28 48 64) h calc(s*var(--sat)) max(0, l - var(--down)) / .28)}
+#toast button{background:rgba(255,255,255,.16);color:#fff;border-radius:10px}
+#toast button:active{background:rgba(255,255,255,.26)}
+#toast button:focus-visible,#mv :focus-visible{outline-color:#fff}
+/* Pictures and video stay on dark */
+#mv{background:hsl(from rgb(15 22 28) h calc(s*var(--sat)) max(0, l - var(--down)));-webkit-backdrop-filter:none;backdrop-filter:none;padding-top:max(64px,calc(env(safe-area-inset-top,0px) + 56px))}
+.kind.kind.k-yt{color:#b80028}
+/* ---------- iPhone page: 17px text, 44px tap areas ---------- */
+body{font-size:17px}
+body::before{background:radial-gradient(260px 300px at 104% 150px,rgba(var(--m-glow),.38),rgba(var(--m-glow),.15) 46%,transparent 74%),linear-gradient(180deg,hsl(from rgb(238 242 244) h calc(s*var(--sat)) l),hsl(from rgb(220 228 232) h calc(s*var(--sat)) l) 62%,hsl(from rgb(206 216 222) h calc(s*var(--sat)) l))}
+input,select,button,textarea{font-size:17px}
+#sync.ok::before{background:#15803d}#sync.bad::before{background:#c2570c}#sync.busy::before{background:hsl(from rgb(122 135 145) h calc(s*var(--sat)) l)}
+.smsg a{display:inline-block;padding:12px 0;margin:-12px 0}
+#addf,.fin{background:linear-gradient(180deg,hsl(from rgb(250 252 253) h calc(s*var(--sat)) l / .94),hsl(from rgb(240 245 247) h calc(s*var(--sat)) l / .9));border-radius:26px;padding:16px;box-shadow:var(--m-edge),0 2px 6px hsl(from rgb(28 48 64) h calc(s*var(--sat)) max(0, l - var(--down)) / .05),0 10px 26px hsl(from rgb(28 48 64) h calc(s*var(--sat)) max(0, l - var(--down)) / .08)}
+.hs{border-radius:20px;background:rgba(255,255,255,.62);font-size:15px}
+.chip{min-height:44px;border-radius:14px;font-size:16px}
+button.chip:not(.ghost):not(.more):not(.f)[aria-pressed=true]{background:#fff;color:var(--ink);font-weight:600;box-shadow:inset 0 0 0 1.5px var(--m-ink),var(--m-lift)}
+button.chip.add:not(.ghost):not(.more):not(.f),button#newf:not(.ghost):not(.more):not(.f){box-shadow:inset 0 0 0 1px hsl(from rgb(22 36 48) h calc(s*var(--sat)) max(0, l - var(--down)) / .28)}
+#save{border-radius:14px}
+.nav{border-bottom-color:transparent}
+.f,#newf{min-height:44px;font-size:16px;border-radius:14px}
+.f{background:rgba(255,255,255,.55)}.f:active{background:rgba(255,255,255,.8)}
+.f span{font-size:14px}
+.f[aria-current=true] span{color:var(--mute);opacity:1}
+.f.bin{margin-top:0}
+#folders{padding-block:8px 10px}
+#search,#sort,#from,#show{height:44px;border-radius:14px;background:rgba(255,255,255,.62)}
+.tools .ghost{border-radius:14px}
+.post{padding:16px 14px}
+.who span,#msg,#count,.part{font-size:14px}.who .kind.kind{font-size:12px}
+.more{min-height:44px;margin:-6px 0;font-size:16px}
+.acts a,.acts button{min-height:44px;font-size:16px;border-radius:14px}
+.seenhead{min-height:44px}
+.pickm label{min-height:44px;font-size:17px}
+.media{border:0;border-radius:14px}
+.ph,.binnote,.binl,.allseen{font-size:15px}
+footer p,#guide,.chk{font-size:17px}
+.fld{font-size:14px}
+.chk{min-height:44px}.chk input{margin-top:1px}
+details{border-radius:16px}
+.kvr button,#toast button{min-height:44px;font-size:16px;border-radius:12px}
+.kvr code{background:#fff;border-radius:12px}
+.file,.brow button{border-radius:14px;background:var(--fill)}.brow button[type=submit]{background:var(--m-ink)}
+#toast{font-size:16px;border-radius:18px}
+#lb{background:hsl(from rgb(15 22 28) h calc(s*var(--sat)) max(0, l - var(--down)));-webkit-backdrop-filter:none;backdrop-filter:none}#lb::backdrop{background:none}
+#lbx{width:44px;height:44px;min-height:44px;border-radius:50%;background:rgba(255,255,255,.14);color:#fff}#lbx:active{background:rgba(255,255,255,.24)}
+#mv .mvx,#mv .mvp,#mv .mvnx{width:44px;height:44px;min-height:44px;border-radius:50%}
+#mv .mvo{padding:15px 16px}
+@media(max-width:700px){.acts a,.acts button{padding:0 11px;font-size:15px}}
+/* ---------- Dark Mist: follows the light/dark setting. The pale values above stay as they are ---------- */
+@media(prefers-color-scheme:dark){
+:root,:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+:root{--m-ink:hsl(from rgb(238 243 246) h calc(s*var(--sat)) l);--m-hover:rgba(255,255,255,.07);--m-press:rgba(255,255,255,.12);
+  --m-edge:inset 0 0 0 1px rgba(255,255,255,.08);--m-lift:0 1px 2px rgba(0,0,0,.3),0 6px 16px rgba(0,0,0,.32);--m-float:0 2px 6px rgba(0,0,0,.28),0 18px 44px rgba(0,0,0,.5);
+  --bg:hsl(from rgb(16 22 27) h calc(s*var(--sat)) max(0, l - var(--down)));--card:hsl(from rgb(29 37 44) h calc(s*var(--sat)) max(0, l - var(--down)));--ink:hsl(from rgb(238 243 246) h calc(s*var(--sat)) l);--mute:hsl(from rgb(163 176 186) h calc(s*var(--sat)) l);--on:hsl(from rgb(238 243 246) h calc(s*var(--sat)) l);--hair:rgba(255,255,255,.10);--hov:rgba(255,255,255,.06);--fill:rgba(255,255,255,.08);--fillH:rgba(255,255,255,.14);
+  --blue:rgba(255,255,255,.13);--blueH:rgba(255,255,255,.19);--shadow:rgba(0,0,0,.5);--glass:hsl(from rgb(19 26 32) h calc(s*var(--sat)) max(0, l - var(--down)) / .84);--pop:hsl(from rgb(36 45 53) h calc(s*var(--sat)) max(0, l - var(--down)));--sel:hsl(from rgb(244 247 249) h calc(s*var(--sat)) l);--sel-ink:hsl(from rgb(22 33 43) h calc(s*var(--sat)) max(0, l - var(--down)));
+  --t-orange:#ffb340;--t-orange-bg:rgba(255,159,10,.16);--t-blue:#9cc7f5;--t-blue-bg:rgba(108,196,255,.15);--t-red:#ff8f87;--t-red-bg:rgba(255,143,135,.13);--t-green:#7ee29b;--t-green-bg:rgba(48,209,88,.15);--t-pink:#ff8fbf;--t-pink-bg:rgba(255,55,140,.15);--t-lilac:#c3b1ff;--t-lilac-bg:rgba(150,120,255,.16)}
+html{background:hsl(from rgb(16 22 27) h calc(s*var(--sat)) max(0, l - var(--down)))}
+body::before{background:linear-gradient(180deg,hsl(from rgb(21 28 34) h calc(s*var(--sat)) max(0, l - var(--down))),hsl(from rgb(16 22 27) h calc(s*var(--sat)) max(0, l - var(--down))) 62%,hsl(from rgb(12 17 21) h calc(s*var(--sat)) max(0, l - var(--down))))}
+option{background:hsl(from rgb(29 37 44) h calc(s*var(--sat)) max(0, l - var(--down)));color:hsl(from rgb(238 243 246) h calc(s*var(--sat)) l)}
+button[type=submit]:not(:disabled){background:hsl(from rgb(244 247 249) h calc(s*var(--sat)) l);color:hsl(from rgb(22 33 43) h calc(s*var(--sat)) max(0, l - var(--down)))}
+button[type=submit]:not(:disabled):active{background:#fff}button[type=submit]:not(:disabled):active{background:hsl(from rgb(219 226 231) h calc(s*var(--sat)) l)}
+.tools .ghost,#more,#msg .ghost,.tools select,#search,#url,#sort,#from,#show{background:rgba(255,255,255,.08)}
+.tools .ghost:active,#more:active,#msg .ghost:active,.tools select:active,#sort:active,#from:active,#show:active{background:rgba(255,255,255,.14)}
+.row .danger:active,.brow .danger:active{background:rgba(255,143,135,.2);color:#ffb0aa}
+#url:focus,#search:focus,.fld input:focus,#fname:focus{background:hsl(from rgb(15 21 26) h calc(s*var(--sat)) max(0, l - var(--down)));box-shadow:0 0 0 2px hsl(from rgb(238 243 246) h calc(s*var(--sat)) l / .6)}
+.f[aria-current=true],.f[aria-current=true]:active{color:hsl(from rgb(22 33 43) h calc(s*var(--sat)) max(0, l - var(--down)))}
+#list .post,.empty,.nfrow{box-shadow:var(--m-edge),0 1px 2px rgba(0,0,0,.25)}
+#list .post.seen{background:hsl(from rgb(29 37 44) h calc(s*var(--sat)) max(0, l - var(--down)) / .55);box-shadow:inset 3px 0 0 var(--t-orange)}
+.acts button[data-act=seen][aria-pressed=true]{color:#1c1200}
+.kind.kind.k-yt{color:#ff8597}
+.pickm{background:hsl(from rgb(36 45 53) h calc(s*var(--sat)) max(0, l - var(--down)));box-shadow:0 0 0 1px rgba(255,255,255,.08),0 18px 44px rgba(0,0,0,.5)}
+.chk input{background:rgba(255,255,255,.18)}.chk input:checked{background:hsl(from rgb(244 247 249) h calc(s*var(--sat)) l)}.chk input:checked::before{background:hsl(from rgb(22 33 43) h calc(s*var(--sat)) max(0, l - var(--down)))}
+dialog{background:linear-gradient(180deg,hsl(from rgb(38 47 56) h calc(s*var(--sat)) max(0, l - var(--down))),hsl(from rgb(27 34 41) h calc(s*var(--sat)) max(0, l - var(--down))));box-shadow:var(--m-edge),var(--m-float)}
+dialog::backdrop{background:hsl(from rgb(6 9 12) h calc(s*var(--sat)) max(0, l - var(--down)) / .66)}
+#toast{color:hsl(from rgb(22 33 43) h calc(s*var(--sat)) max(0, l - var(--down)));box-shadow:0 12px 30px rgba(0,0,0,.45)}
+#toast button{background:hsl(from rgb(22 36 48) h calc(s*var(--sat)) max(0, l - var(--down)) / .10);color:hsl(from rgb(22 33 43) h calc(s*var(--sat)) max(0, l - var(--down)))}#toast button:active{background:hsl(from rgb(22 36 48) h calc(s*var(--sat)) max(0, l - var(--down)) / .18)}#toast button:focus-visible{outline-color:hsl(from rgb(22 33 43) h calc(s*var(--sat)) max(0, l - var(--down)))}
+body::before{background:radial-gradient(260px 300px at 104% 150px,rgba(var(--m-glow),.23),rgba(var(--m-glow),.09) 46%,transparent 74%),linear-gradient(180deg,hsl(from rgb(21 28 34) h calc(s*var(--sat)) max(0, l - var(--down))),hsl(from rgb(16 22 27) h calc(s*var(--sat)) max(0, l - var(--down))) 62%,hsl(from rgb(12 17 21) h calc(s*var(--sat)) max(0, l - var(--down))))}
+#sync.ok::before{background:#3fc46f}#sync.bad::before{background:#ffa24d}#sync.busy::before{background:hsl(from rgb(163 176 186) h calc(s*var(--sat)) l)}
+#addf,.fin{background:linear-gradient(180deg,hsl(from rgb(38 47 56) h calc(s*var(--sat)) max(0, l - var(--down)) / .94),hsl(from rgb(27 34 41) h calc(s*var(--sat)) max(0, l - var(--down)) / .92));box-shadow:var(--m-edge),0 2px 6px rgba(0,0,0,.2),0 10px 26px rgba(0,0,0,.28)}
+#addf #url,.hs{background:rgba(255,255,255,.08)}#addf #url:focus{background:hsl(from rgb(15 21 26) h calc(s*var(--sat)) max(0, l - var(--down)))}
+button.chip:not(.ghost):not(.more):not(.f)[aria-pressed=true]{background:hsl(from rgb(244 247 249) h calc(s*var(--sat)) l);color:hsl(from rgb(22 33 43) h calc(s*var(--sat)) max(0, l - var(--down)));box-shadow:var(--m-lift)}
+button.chip.add:not(.ghost):not(.more):not(.f),button#newf:not(.ghost):not(.more):not(.f){box-shadow:inset 0 0 0 1px rgba(255,255,255,.24)}
+.f{background:rgba(255,255,255,.08)}.f:active{background:rgba(255,255,255,.14)}
+.f[aria-current=true] span{color:hsl(from rgb(85 98 110) h calc(s*var(--sat)) l)}
+.brow button[type=submit]:not(:disabled){background:hsl(from rgb(244 247 249) h calc(s*var(--sat)) l)}
+.kvr code{background:rgba(255,255,255,.08)}
+}
+/* ---------- 27 Dec 2026: one surface, as on the PC. Plain words, one white pill, own questions, four colours ---------- */
+[data-look=black],[data-look=dark],[data-look=light]{--m-glow:255,255,255}
+/* full black and the greys have no coloured glow */
+[data-look=light] body::before{background:linear-gradient(180deg,hsl(from rgb(238 242 244) h calc(s*var(--sat)) l),hsl(from rgb(220 228 232) h calc(s*var(--sat)) l) 62%,hsl(from rgb(206 216 222) h calc(s*var(--sat)) l))}
+[data-look=black] body::before,[data-look=dark] body::before{background:linear-gradient(180deg,hsl(from rgb(21 28 34) h calc(s*var(--sat)) max(0, l - var(--down))),hsl(from rgb(16 22 27) h calc(s*var(--sat)) max(0, l - var(--down))) 62%,hsl(from rgb(12 17 21) h calc(s*var(--sat)) max(0, l - var(--down))))}
+button:not(.ghost):not(.more):not(.f),.acts a,#url,#search{box-shadow:none}
+#addf #url:not(:focus),#search:not(:focus),#paste{background:var(--fill);box-shadow:none}
+#url,#search{border-radius:14px}
+/* folders: words, the open one is the white pill */
+#folders{gap:2px}
+.f,.f:active,button#newf:not(.ghost):not(.more):not(.f),#newf,#newf:active{background:none;box-shadow:none}
+.f:active,#newf:active{background:var(--fill)}
+.f[aria-current=true],.f[aria-current=true]:active{background:var(--sel);box-shadow:var(--m-lift)}
+button.chip.add:not(.ghost):not(.more):not(.f){background:none;box-shadow:none}
+/* sorting: words with a small arrow; tapping still opens the iPhone's own list */
+.tools{gap:0 2px;align-items:center}
+#search{flex:1 1 100%;margin-bottom:4px}
+#sort,#from,#show,#sort:active,#from:active,#show:active{-webkit-appearance:none;appearance:none;field-sizing:content;height:44px;padding:0 19px 0 6px;border:0;border-radius:12px;box-shadow:none;color:var(--ink);font-size:16px;font-weight:500;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23888' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 4.6 3 3 3-3'/%3E%3C/svg%3E") right 4px center/12px no-repeat}
+#sort{margin-left:-4px}
+.tools .ghost{background:none;box-shadow:none;padding:0 8px;font-size:16px;font-weight:500}
+#editf,#emptyb{margin-left:-2px}
+.tools .ghost:active{background:var(--fill)}
+.tools .danger{color:var(--t-red)}
+#more,#msg .ghost{background:var(--fill);box-shadow:none}
+.seenhead{text-transform:none;letter-spacing:0;font-weight:500;font-size:15px}
+/* posts: one list with thin lines, actions are plain words */
+#list{gap:0;--mute:hsl(from rgb(67 78 89) h calc(s*var(--sat)) l)}main{--t-red:#911610;--t-pink:#8d2050}.kind.kind.k-yt{color:#9c0020}
+#list .post{background:none;box-shadow:none;border-radius:0;padding:18px 2px 10px}
+#list .post+.post::before{display:block;left:2px;right:2px;border-top:1px solid var(--hair)}
+#list .post.seen{background:none;box-shadow:none}
+#list .post.seen::after{content:"";position:absolute;left:-9px;top:20px;bottom:20px;width:3px;border-radius:3px;background:var(--t-orange)}
+.empty,.nfrow{box-shadow:none}#list .empty{background:none}
+.acts{gap:0;margin:4px 0 0 -10px}
+.acts a,.acts a.likeb,.acts button,.acts button[data-act],.acts .restb,.acts .ghost.danger{background:none!important;color:var(--mute);min-height:44px;padding:0 10px;font-size:15px;font-weight:500}
+.acts a:first-child:not(.likeb){color:var(--ink);font-weight:600}
+.acts .ghost.danger{color:var(--t-red)}
+.acts button[data-act=seen][aria-pressed=true]{color:var(--t-orange);font-weight:600}
+.acts a:active,.acts button:active,.acts button[data-act]:active,.acts button[data-act=pick][aria-expanded=true]{background:var(--fill)!important;color:var(--ink)}
+.acts button[data-act=rm]:active{color:var(--t-red)}.acts a.likeb:active{color:var(--t-pink)}
+.tags span{background:var(--fill);color:var(--mute)}
+.k-w.k-w{background:var(--fill)}
+.row .danger,.brow .danger{background:none}.row .danger:active,.brow .danger:active{background:var(--t-red-bg)}
+.fld{font-weight:500}
+#mv .mvo,#mv .mvx,#mv .mvp,#mv .mvnx,#lbx{background:none;-webkit-backdrop-filter:none;backdrop-filter:none;border-radius:12px;box-shadow:none}
+#mv .mvo:active,#mv .mvx:active,#mv .mvp:active,#mv .mvnx:active,#lbx:active{background:rgba(255,255,255,.14)}
+/* phone held sideways: room for the arrows beside the picture, never on it */
+@media(min-width:701px){#mv.many{padding-left:calc(env(safe-area-inset-left,0px) + 64px);padding-right:calc(env(safe-area-inset-right,0px) + 64px)}}
+/* the folder window's three buttons on one row */
+#dlg .row{gap:6px;flex-wrap:nowrap}#dlg .row button{padding:0 14px;white-space:nowrap}#dlg .row .danger{padding:0 8px;margin-left:-8px}
+/* questions */
+dialog.ask{width:min(420px,calc(100vw - 32px))}
+.ask p{margin:0;color:var(--mute)}.ask p:first-child{color:var(--ink);font-size:19px;font-weight:600;margin-bottom:8px}
+.ask .row{justify-content:flex-end}.ask .go,.ask .go:active{background:var(--m-ink);color:var(--ask-on,#fff)}
+/* the colour choice */
+.lookrow{display:flex;align-items:center;gap:0;min-height:44px;font-weight:600}.lookrow span{margin-right:auto}
+.lookrow button{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;display:grid;place-items:center;background:none;flex:none}
+.lookrow button::before{content:"";width:24px;height:24px;border-radius:50%;background:var(--sw);box-shadow:inset 0 0 0 1px rgba(128,128,128,.55)}
+.lookrow button[aria-pressed=true]::before{outline:2px solid var(--m-ink);outline-offset:3px}
+@media(prefers-color-scheme:dark){
+  :root{--ask-on:hsl(from rgb(22 33 43) h calc(s*var(--sat)) max(0, l - var(--down)))}#addf,.fin{--mute:hsl(from rgb(196 206 214) h calc(s*var(--sat)) l)}.tags span{color:hsl(from rgb(196 206 214) h calc(s*var(--sat)) l)}
+  #list{--mute:hsl(from rgb(163 176 186) h calc(s*var(--sat)) l)}main{--t-red:#ffa29b;--t-pink:#ff8fbf}.kind.kind.k-yt{color:#ff95a5}
+}
 </style>
+<script>
+// The colour of all my apps, one choice for every app: blue (light or dark, as Windows is set), black, dark grey, light grey
+const LOOKS = {blue: 'Blue', black: 'Black', dark: 'Dark grey', light: 'Light grey'};
+const lookRules = [];
+function setLook(v) {
+  if (!LOOKS[v]) v = 'blue';
+  const d = document.documentElement; d.dataset.look = v;
+  if (!lookRules.length) for (const s of document.styleSheets) { let rs = []; try { rs = s.cssRules; } catch (e) {} for (const r of rs) if (r.media && /prefers-color-scheme/.test(r.media.mediaText)) lookRules.push([r.media, r.media.mediaText]); }
+  for (const [m, was] of lookRules) m.mediaText = v === 'blue' ? was : was.replace(/\(prefers-color-scheme:\s*(dark|light)\)/g, (x, k) => (k === 'light') === (v === 'light') ? '(min-width:0px)' : '(max-width:0px)');
+  d.style.colorScheme = v === 'blue' ? '' : v === 'light' ? 'light' : 'dark';
+  for (const t of document.querySelectorAll('meta[name=theme-color]')) { t.dataset.was ||= t.content; t.content = {black: '#010101', dark: '#262626', light: '#eeeeee'}[v] || t.dataset.was; }
+  try { localStorage.setItem('look', v); } catch (e) {}
+  document.querySelectorAll('[data-setlook]').forEach(b => b.setAttribute('aria-pressed', b.dataset.setlook === v));
+}
+setLook((() => { try { return localStorage.getItem('look'); } catch (e) {} })());
+document.addEventListener('DOMContentLoaded', () => {
+  setLook(document.documentElement.dataset.look);
+  for (const b of document.querySelectorAll('[data-setlook]')) b.addEventListener('click', () => setLook(b.dataset.setlook));
+});
+addEventListener('storage', e => { if (e.key === 'look') setLook(e.newValue); });
+</script>
 </head>
 <body>
 <header class="band">
   <div class="hin">
-    <div class="hrow"><h1>My post folders</h1><span id="sync">Saved on this device</span></div>
+    <div class="hrow"><h1>Strayfold</h1><span id="sync">Saved on this device</span></div>
     <p id="smsg" class="smsg" role="status" hidden></p>
     <p id="hs" class="hs" hidden><b>Add this to your Home Screen first.</b> Tap Share, then Add to Home Screen, and open it from the new icon. On iPhone, folders saved here in Safari stay separate from the Home Screen app, and Safari can clear them if you don't visit for a while.</p>
     <form id="addf" autocomplete="off">
@@ -257,6 +500,7 @@ button:not(.ghost):not(.more):not(.f),.acts a,.f[aria-current=true],.chip[aria-p
   <button type="button" id="more" class="ghost" hidden>Show more</button>
 </main>
 <footer class="band">
+  <div class="fin"><div class="lookrow" role="group" aria-label="Colour"><span>Colour</span><button type="button" data-setlook="blue" title="Blue" aria-label="Blue" style="--sw:linear-gradient(135deg,#e6ecef 50%,#1f2a33 50%)"></button><button type="button" data-setlook="black" title="Black" aria-label="Black" style="--sw:#000"></button><button type="button" data-setlook="dark" title="Dark grey" aria-label="Dark grey" style="--sw:#3a3a3a"></button><button type="button" data-setlook="light" title="Light grey" aria-label="Light grey" style="--sw:#e4e4e4"></button></div></div>
   <section class="fin" id="syncbox" aria-labelledby="synch">
     <h3 id="synch">Sync with your PC</h3>
     <p>Keep the same folders here and in the PC extension. They're kept in a private GitHub repository that only you can see, and changes show up on the other side within a few minutes. To set it up, make a private repository on GitHub, then a fine-grained access key that can only use that repository, with Contents set to Read and write. Enter both here and in the extension.</p>
@@ -1135,6 +1379,16 @@ async function tidyBin() {
     else if (+p.da > 0 && Date.now() - p.da > KEEP * 864e5) await rmP(p.id);
   }
 }
+// A yes/no question in the page's own look. Cancel and closing it both mean no.
+function askYes(title, text, yes) {
+  return new Promise(done => {
+    const d = document.createElement('dialog'), a = document.createElement('p'), b = document.createElement('p'), r = document.createElement('div');
+    d.className = 'ask'; r.className = 'row'; a.textContent = title; b.textContent = text; a.id = 'askt'; b.id = 'askb'; d.setAttribute('role', 'alertdialog'); d.setAttribute('aria-labelledby', 'askt'); d.setAttribute('aria-describedby', 'askb');
+    for (const [t, v] of [['Cancel', 0], [yes, 1]]) { const k = document.createElement('button'); k.type = 'button'; k.className = v ? 'go' : 'ghost'; k.textContent = t; k.addEventListener('click', () => d.close(v ? 'yes' : '')); r.append(k); }
+    d.addEventListener('close', () => { d.remove(); done(d.returnValue === 'yes'); });
+    d.append(a, b, r); document.body.append(d); d.showModal();
+  });
+}
 function say(t) { $('#msg').textContent = t; }
 let tt = 0;
 function toast(t, u) {
@@ -1164,6 +1418,15 @@ $('#achips').addEventListener('click', e => {
   b.setAttribute('aria-pressed', addSel.has(id));
 });
 $('#search').addEventListener('input', e => { q = e.target.value.trim(); shown = PAGE; render(); });
+// Before iOS 26.2 a list is as wide as its longest choice: fitted to the chosen word here, so its arrow sits beside it.
+if (!CSS.supports('field-sizing', 'content')) {
+  const c = document.createElement('canvas').getContext('2d');
+  for (const e of [$('#sort'), $('#from'), $('#show')]) {
+    const fit = () => { c.font = '500 16px -apple-system,system-ui,sans-serif'; e.style.width = Math.ceil(c.measureText(e.selectedOptions[0].text).width) + 28 + 'px'; };
+    e.addEventListener('change', fit); fit();
+  }
+}
+document.addEventListener('touchstart', () => {}, { passive: true });   // iPhones only show the pressed look when the page listens for touches
 $('#sort').addEventListener('change', e => { sort = e.target.value; order.clear(); render(); });
 $('#show').addEventListener('change', e => { show = e.target.value; shown = PAGE; render(); });
 $('#from').addEventListener('change', e => { from = e.target.value; shown = PAGE; render(); });
@@ -1218,7 +1481,7 @@ $('#list').addEventListener('click', async e => {
   if (b.dataset.act === 'seen') { const t = Date.now(); await putP({ ...p, seen: +p.seen > 0 ? -t : t }); render(); return; }
   if (b.dataset.act === 'pick') { pickOpen = pickOpen === id ? null : id; render(); return; }
   if (b.dataset.act === 'restore') { const to = await restoreBin(p); toast('Restored to ' + to.map(fname).filter(Boolean).join(', '), null); return; }
-  if (b.dataset.act === 'forgood') { if (confirm("Delete this post for good? This can't be undone.")) await rmP(id); return; }
+  if (b.dataset.act === 'forgood') { if (await askYes('Delete this post for good?', "This can't be undone.", 'Delete') && posts[id] && isBin(posts[id])) await rmP(id); return; }
   if (b.dataset.act === 'rm') {
     const before = { ...p };
     const after = cur === 'all' ? [] : valid(p).filter(f => f !== cur);
@@ -1381,8 +1644,8 @@ function openDlg(id, forAdd, naming) {
 $('#editf').addEventListener('click', () => openDlg(cur));
 $('#emptyb').addEventListener('click', async () => {
   const l = Object.values(posts).filter(isBin);
-  if (!l.length || !confirm(`Delete ${l.length} post${l.length === 1 ? '' : 's'} in Recently deleted for good? This can't be undone.`)) return;
-  for (const p of l) await rmP(p.id);
+  if (!l.length || !await askYes(`Delete ${l.length} post${l.length === 1 ? '' : 's'} in Recently deleted for good?`, "This can't be undone.", 'Delete')) return;
+  for (const { id } of l) if (posts[id] && isBin(posts[id])) await rmP(id);
 });
 $('#dcancel').addEventListener('click', () => $('#dlg').close());
 $('#dform').addEventListener('submit', async e => {
@@ -1442,9 +1705,9 @@ $('#import').addEventListener('change', async e => {
   if (!file) return;
   if (!store || !ready()) { m.textContent = 'Still loading your folders. Try again in a moment.'; return; }
   let b;
-  try { b = JSON.parse(await file.text()); } catch { m.textContent = "That file isn't a backup from Post folders."; return; }
+  try { b = JSON.parse(await file.text()); } catch { m.textContent = "That file isn't a backup from Strayfold."; return; }
   const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
-  if (!isObj(b) || b.app !== 'post-folders' || !isObj(b.idx) || !isObj(b.posts)) { m.textContent = "That file isn't a backup from Post folders."; return; }
+  if (!isObj(b) || b.app !== 'post-folders' || !isObj(b.idx) || !isObj(b.posts)) { m.textContent = "That file isn't a backup from Strayfold."; return; }
   // Folders: match by id first, then by name, so nothing is doubled up.
   // Each folder here is matched to at most one folder from the file.
   const map = Object.create(null), used = new Set(), newF = [], pool = [...folders];
@@ -1495,7 +1758,7 @@ $('#export').addEventListener('click', async () => {
     out.posts[p.id] = rest;
   }
   const t = new Date();
-  const name = `post-folders-${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}.json`;
+  const name = `strayfold-${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}.json`;
   const file = new File([JSON.stringify(out)], name, { type: 'application/json' });
   try {
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
