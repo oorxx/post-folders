@@ -432,6 +432,35 @@ dialog.ask{width:min(420px,calc(100vw - 32px))}
   :root{--ask-on:hsl(from rgb(22 33 43) h calc(s*var(--sat)) max(0, l - var(--down)))}#addf,.fin{--mute:hsl(from rgb(196 206 214) h calc(s*var(--sat)) l)}.tags span{color:hsl(from rgb(196 206 214) h calc(s*var(--sat)) l)}
   #list{--mute:hsl(from rgb(163 176 186) h calc(s*var(--sat)) l)}main{--t-red:#ffa29b;--t-pink:#ff8fbf}.kind.kind.k-yt{color:#ff95a5}
 }
+/* ---------- 27 Dec 2026: settings open from the top as a sheet, no longer under the posts ---------- */
+.hrow{flex-wrap:nowrap;align-items:center;gap:12px}.hrow h1{flex:none}
+#sync{margin-left:auto;text-align:right;cursor:pointer}
+button.gear:not(.ghost):not(.more):not(.f){flex:none;display:grid;place-items:center;width:44px;height:44px;min-height:44px;margin:-6px -10px -6px -6px;padding:0;background:none;box-shadow:none;color:var(--ink);border-radius:50%}
+button.gear:active:not(.ghost):not(.more):not(.f){background:var(--fill)}
+.gear svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+/* once the top has scrolled away, the same button waits in the folder bar */
+.nav{display:flex;align-items:center}#folders{flex:1}
+.nav button.gear:not(.ghost):not(.more):not(.f){display:none;margin:0 -10px 0 4px}.nav.stuck button.gear:not(.ghost):not(.more):not(.f){display:grid}
+main{padding-bottom:max(40px,calc(env(safe-area-inset-bottom,0px) + 28px))}
+html.seton{overflow:hidden}
+#set{position:fixed;inset:auto 0 0;width:100%;max-width:640px;max-height:calc(100vh - max(12px,env(safe-area-inset-top,0px)) - 10px);max-height:calc(100dvh - max(12px,env(safe-area-inset-top,0px)) - 10px);margin:0 auto;padding:0;border-radius:26px 26px 0 0;background:linear-gradient(180deg,hsl(from rgb(238 242 244) h calc(s*var(--sat)) l),hsl(from rgb(220 228 232) h calc(s*var(--sat)) l));box-shadow:var(--m-float);overflow:hidden;overflow:clip;overscroll-behavior:contain}
+#set[open]{display:flex;flex-direction:column;animation:setup .36s cubic-bezier(.32,.72,0,1)}
+#set::backdrop{background:hsl(from rgb(22 33 43) h calc(s*var(--sat)) max(0, l - var(--down)) / .28);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:opacity .22s}
+#set[open]::backdrop{animation:fade .25s ease-out}
+#set.bye::backdrop{opacity:0}
+@keyframes setup{from{transform:translateY(100%)}}
+.seth{flex:none;position:relative;display:flex;align-items:center;justify-content:space-between;padding:16px 12px 6px 20px;touch-action:none}
+.seth::before{content:"";position:absolute;top:7px;left:50%;width:38px;height:5px;margin-left:-19px;border-radius:3px;background:var(--m-ink);opacity:.22}
+.seth h2{font-size:22px;outline:0}
+.seth button:not(.ghost):not(.more):not(.f){background:none;box-shadow:none;color:var(--ink);font-weight:600;padding:0 12px;border-radius:14px}
+.seth button:active:not(.ghost):not(.more):not(.f){background:var(--fill)}
+#set h3{margin:0;font-size:17px}
+/* relative: the hidden file field scrolls with the settings, so the sheet itself has nothing to scroll */
+#set footer{position:relative;scroll-padding-bottom:var(--kb,0px);flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;align-content:start;padding:8px max(12px,env(safe-area-inset-right,0px)) calc(var(--kb,0px) + max(24px,env(safe-area-inset-bottom,0px))) max(12px,env(safe-area-inset-left,0px))}
+@media(prefers-color-scheme:dark){
+  #set{background:linear-gradient(180deg,hsl(from rgb(21 28 34) h calc(s*var(--sat)) max(0, l - var(--down))),hsl(from rgb(16 22 27) h calc(s*var(--sat)) max(0, l - var(--down))))}
+  #set::backdrop{background:hsl(from rgb(6 9 12) h calc(s*var(--sat)) max(0, l - var(--down)) / .5)}
+}
 </style>
 <script>
 // The colour of all my apps, one choice for every app: blue (light or dark, as Windows is set), black, dark grey, light grey
@@ -458,7 +487,7 @@ addEventListener('storage', e => { if (e.key === 'look') setLook(e.newValue); })
 <body>
 <header class="band">
   <div class="hin">
-    <div class="hrow"><h1>Strayfold</h1><span id="sync">Saved on this device</span></div>
+    <div class="hrow"><h1>Strayfold</h1><span id="sync">Saved on this device</span><button type="button" class="gear" id="gear" aria-label="Settings" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></svg></button></div>
     <p id="smsg" class="smsg" role="status" hidden></p>
     <p id="hs" class="hs" hidden><b>Add this to your Home Screen first.</b> Tap Share, then Add to Home Screen, and open it from the new icon. On iPhone, folders saved here in Safari stay separate from the Home Screen app, and Safari can clear them if you don't visit for a while.</p>
     <form id="addf" autocomplete="off">
@@ -469,7 +498,7 @@ addEventListener('storage', e => { if (e.key === 'look') setLook(e.newValue); })
     </form>
   </div>
 </header>
-<div class="nav band"><nav id="folders" aria-label="Folders"></nav></div>
+<div class="nav band"><nav id="folders" aria-label="Folders"></nav><button type="button" class="gear" aria-label="Settings" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></svg></button></div>
 <main class="band">
   <div class="top">
     <div><h2 id="cur">All saved</h2><p id="count"></p></div>
@@ -499,7 +528,9 @@ addEventListener('storage', e => { if (e.key === 'look') setLook(e.newValue); })
   <div id="list"><div class="empty"><b>Loading your folders</b>One moment.</div></div>
   <button type="button" id="more" class="ghost" hidden>Show more</button>
 </main>
-<footer class="band">
+<dialog id="set" aria-labelledby="seth">
+<div class="seth"><h2 id="seth" tabindex="-1" autofocus>Settings</h2><button type="button" id="setx">Done</button></div>
+<footer>
   <div class="fin"><div class="lookrow" role="group" aria-label="Colour"><span>Colour</span><button type="button" data-setlook="blue" title="Blue" aria-label="Blue" style="--sw:linear-gradient(135deg,#e6ecef 50%,#1f2a33 50%)"></button><button type="button" data-setlook="black" title="Black" aria-label="Black" style="--sw:#000"></button><button type="button" data-setlook="dark" title="Dark grey" aria-label="Dark grey" style="--sw:#3a3a3a"></button><button type="button" data-setlook="light" title="Light grey" aria-label="Light grey" style="--sw:#e4e4e4"></button></div></div>
   <section class="fin" id="syncbox" aria-labelledby="synch">
     <h3 id="synch">Sync with your PC</h3>
@@ -531,6 +562,7 @@ addEventListener('storage', e => { if (e.key === 'look') setLook(e.newValue); })
     <span id="bmsg" role="status"></span>
   </div>
 </footer>
+</dialog>
 
 <dialog id="dlg">
   <form id="dform">
@@ -1248,7 +1280,7 @@ function draw() {
   if (!counts.all && cur !== TR) {
     L.innerHTML = folders.length
       ? `<div class="empty"><b>Nothing saved yet</b>In the X app, tap Share on a post, then Copy link. Paste it in the box at the top, pick a folder and tap Save.</div>`
-      : `<div class="empty"><b>Start with a folder</b>Tap New folder at the top, then paste a post link from X. Or load a backup file from your PC at the bottom of this page.</div>`;
+      : `<div class="empty"><b>Start with a folder</b>Tap New folder at the top, then paste a post link from X. Or open Settings at the top right to sync with your PC or load a backup file.</div>`;
   } else if (cur === TR) {
     L.innerHTML = `<p class="binnote">Deleted posts stay here for ${KEEP} days, then they're removed for good.</p>` + l.slice(0, shown).map(card).join('');
   } else if (!l.length) {
@@ -1398,6 +1430,88 @@ function toast(t, u) {
   $('#toast').hidden = false;
   clearTimeout(tt);
   tt = setTimeout(() => { $('#toast').hidden = true; undo = null; }, 7000);
+}
+
+// ---------- settings ----------
+// A sheet from the bottom: the button at the top opens it (in the folder bar once the top has scrolled away).
+// Done, a tap outside, or a swipe down closes it. The posts behind stay where they were.
+{
+  const d = $('#set'), sc = d.querySelector('footer'), vv = window.visualViewport;
+  let y = 0, closing = false;
+  const open = at => {
+    if (d.open) return;
+    y = scrollY;
+    document.documentElement.classList.add('seton');
+    d.showModal();
+    sc.scrollTop = 0;
+    if (at) sc.scrollTop = at.getBoundingClientRect().top - sc.getBoundingClientRect().top - 8;
+  };
+  const shut = () => {
+    if (!d.open || closing) return;
+    closing = true;
+    const from = d.style.transform || 'none', still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+    d.classList.add('bye');
+    const a = still ? null : d.animate([{ transform: from }, { transform: 'translateY(100%)' }], { duration: 230, easing: 'cubic-bezier(.4,0,.7,.6)', fill: 'forwards' });
+    setTimeout(() => { d.close(); if (a) a.cancel(); }, still ? 0 : 220);
+  };
+  d.addEventListener('close', () => {
+    closing = false;
+    d.classList.remove('bye'); d.style.transform = ''; d.style.removeProperty('--kb');
+    document.documentElement.classList.remove('seton');
+    if (Math.abs(scrollY - y) > 1) scrollTo(0, y);
+  });
+  for (const b of document.querySelectorAll('.gear')) b.addEventListener('click', () => open());
+  $('#sync').addEventListener('click', () => open($('#syncbox')));
+  $('#smsg').addEventListener('click', e => { if (e.target.closest('a')) { e.preventDefault(); open($('#syncbox')); } });
+  $('#setx').addEventListener('click', shut);
+  // Outside: pressed and let go beside the sheet, so a drag that ends there doesn't count.
+  const beside = e => { const r = d.getBoundingClientRect(); return e.target === d && (e.clientY < r.top || e.clientX < r.left || e.clientX > r.right); };
+  let down = false;
+  d.addEventListener('pointerdown', e => { down = beside(e); });
+  d.addEventListener('click', e => { if (down && beside(e)) shut(); down = false; });
+
+  // Swipe down: from the top bar any time, from the settings themselves when they're at their top.
+  let t = null;
+  d.addEventListener('touchstart', e => {
+    if (t && t.on && e.touches.length > 1) return;   // a second finger doesn't drop the swipe
+    const p = e.touches[0];
+    t = e.touches.length === 1 && !closing && !(vv && vv.scale > 1.01) ? { x: p.clientX, y: p.clientY, at: e.timeStamp, ok: !!e.target.closest('.seth') || (e.target !== d && sc.scrollTop <= 0), out: e.target === d, on: false, dy: 0 } : null;
+  }, { passive: true });
+  d.addEventListener('touchmove', e => {
+    if (!t) return;
+    const p = e.touches[0], dy = p.clientY - t.y, dx = Math.abs(p.clientX - t.x);
+    if (t.out) { if (e.cancelable && Math.hypot(dx, dy) > 6) e.preventDefault(); return; }
+    if (!t.on) {
+      if (!t.ok || !e.cancelable || dy < -3 || dx > Math.max(dy, 3)) { t.ok = false; return; }
+      if (dy < 6) return;   // a finger that wobbles while tapping is still a tap
+      t.on = true;
+      t.y = p.clientY;
+      d.style.animation = 'none';
+    }
+    if (e.cancelable) e.preventDefault();
+    t.dy = Math.max(0, p.clientY - t.y);
+    d.style.transform = `translateY(${t.dy}px)`;
+  }, { passive: false });
+  const end = e => {
+    const g = t; t = null;
+    if (!g || !g.on) return;
+    const fast = g.dy / Math.max(1, e.timeStamp - g.at) > .5 && g.dy > 40;
+    if (e.type === 'touchend' && (fast || g.dy > d.offsetHeight * .3)) { shut(); return; }
+    d.animate([{ transform: d.style.transform }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.32,.72,0,1)' });
+    d.style.transform = '';
+  };
+  d.addEventListener('touchend', end);
+  d.addEventListener('touchcancel', end);
+  d.addEventListener('close', () => { d.style.animation = ''; });
+
+  // Typing: room under the settings for the keyboard, with the field in sight.
+  if (vv) vv.addEventListener('resize', () => {
+    if (!d.open) return;
+    const k = Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)), f = document.activeElement;
+    d.style.setProperty('--kb', (k > 80 ? k : 0) + 'px');
+    if (k > 80 && f && f.matches('input') && sc.contains(f)) f.scrollIntoView({ block: 'center' });
+  });
+  new IntersectionObserver(es => $('.nav').classList.toggle('stuck', !es[es.length - 1].isIntersecting)).observe($('.hrow'));
 }
 
 // ---------- events ----------
