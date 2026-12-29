@@ -21,6 +21,8 @@ const DATA = 'data.json', LIST = 'folders.txt', INBOX = 'inbox/';
 // before they existed only read and write data.json, and would drop them from it; links.json, which
 // they never touch, keeps them safe until every device has updated.
 const LINKS = 'links.json';
+// Folders that fill themselves ("Add by itself"), in a file of their own: versions from before them leave it alone.
+const RULES = 'rules.json';
 const MAX_TEXT = 30000;
 const RX = /https?:\/\/(?:www\.|mobile\.)?(?:x|twitter|fxtwitter|vxtwitter|fixupx|fixvx)\.com\/(?:i\/web|([A-Za-z0-9_]{1,15}))\/status(?:es)?\/(\d+)/;
 
@@ -315,6 +317,103 @@ function merge(L, R, base) {
   }
   return M;
 }
+
+// ---------- folders that fill themselves ----------
+// Rules are {folderId: {q, at}}: q is what the user typed (people or words, with commas between them), at is when.
+// An empty q is a rule that was turned off; it is kept for a while so the other device hears of it.
+const RULE_LEN = 200, RULE_KEEP = 180 * 864e5;
+const plain = s => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const cleanRule = q => str(q, RULE_LEN).replace(/\s+/g, ' ').trim().replace(/^[,\s]+|[,\s]+$/g, '');
+function cleanRules(o) {
+  const out = {};
+  for (const id of Object.keys(o && typeof o === 'object' && !Array.isArray(o) ? o : {})) {
+    const v = o[id];
+    if (id && id !== TRASH && id.length <= 40 && v && typeof v === 'object' && +v.at > 0) out[id] = { q: cleanRule(v.q), at: Math.round(+v.at) };
+  }
+  return out;
+}
+const rulesKey = o => { const k = Object.keys(o).sort(); return k.length ? JSON.stringify(k.map(id => [id, o[id].q, o[id].at])) : ''; };
+// The latest change to a folder's rule counts, whichever device it was made on.
+function mergeRules(a, b) {
+  const out = { ...cleanRules(a) };
+  for (const [id, v] of Object.entries(cleanRules(b))) if (!own(out, id) || v.at > out[id].at || (v.at === out[id].at && v.q > out[id].q)) out[id] = v;
+  return out;
+}
+// Only rules of folders there still are. L: this device's folders, whose ids can have changed at the first sync (sameNames).
+function keepRules(rules, folders, L, now) {
+  const out = {};
+  for (const [id, v] of Object.entries(rules)) {
+    if (!v.q && now - v.at > RULE_KEEP) continue;
+    if (own(folders, id)) { if (!own(out, id) || v.at > out[id].at) out[id] = v; continue; }
+    const name = L && own(L, id) && String(L[id].name).toLowerCase(), to = name && Object.values(folders).find(f => f.id !== TRASH && String(f.name).toLowerCase() === name);
+    if (to && !own(rules, to.id)) out[to.id] = v;
+  }
+  return out;
+}
+// Storing what a sync worked out (next, from prev), without losing a change made here meanwhile (cur).
+function newRules(cur, next, prev) {
+  const out = mergeRules(cur, next);
+  for (const id of Object.keys(prev)) if (!own(next, id) && own(out, id) && out[id].at <= prev[id].at) delete out[id];
+  return out;
+}
+// Two folders became one, or one is gone: its rule moves along or goes too. null: there was none.
+function moveRule(all, from, to) {
+  const rules = cleanRules(all), was = rules[from];
+  if (!own(rules, from)) return null;
+  delete rules[from];
+  if (to && was.q) rules[to] = { q: cleanRule([own(rules, to) && rules[to].q, was.q].filter(Boolean).join(', ')), at: Date.now() };
+  return rules;
+}
+// Does a post belong to what was typed? One of the things between commas is enough. @name is only the person who
+// posted it; anything else is that person's name, or those words in the post (whole words, a plural s is fine).
+function ruleHits(q, p) {
+  if (!p) return false;
+  const handle = plain(p.handle), name = plain(p.name).replace(/^@/, '');
+  let text = null;
+  for (let t of cleanRule(q).split(',')) {
+    t = plain(t);
+    const at = t.startsWith('@');
+    if (at) t = t.slice(1).trim();
+    if (!t) continue;
+    if (t === handle || t === name) return true;
+    if (at) continue;
+    if (text === null) text = plain([p.name, p.title, p.text].filter(Boolean).join(' \n '));
+    for (let i = text.indexOf(t); i >= 0; i = text.indexOf(t, i + 1)) {
+      const end = i + t.length;
+      if (/[\p{L}\p{N}]/u.test(t[0]) && i && /[\p{L}\p{N}]/u.test(text[i - 1])) continue;
+      if (!/[\p{L}\p{N}]/u.test(t[t.length - 1]) || /^s?(?![\p{L}\p{N}])/u.test(text.slice(end, end + 2))) return true;
+    }
+  }
+  return false;
+}
+// The folders a new save also goes into. was: what was known of it before its details were looked up; what it matched
+// then was already done (and perhaps taken back), so only a new match counts.
+function autoFolders(rules, p, folders, was) {
+  return Object.keys(rules || {}).filter(id => id !== TRASH && own(folders, id) && rules[id].q && (+p.saved || 0) >= rules[id].at && ruleHits(rules[id].q, p) && !(was && ruleHits(rules[id].q, was)));
+}
+// During a sync: links shared from a phone, and saves whose details have just been looked up for the first time.
+// Changes M; gives what was added as [[postId, folderId], …].
+function fillFolders(M, rules, before) {
+  const added = [];
+  if (Object.values(rules).some(r => r.q)) for (const [id, was] of before) {
+    const p = M.posts[id];
+    if (!p || !own(M.idx, id) || binned(M, id) || (was && !(+p.lk > 0))) continue;
+    const more = autoFolders(rules, p, M.folders, was).filter(f => !M.idx[id].includes(f));
+    if (more.length) { M.idx[id] = [...M.idx[id], ...more].sort(); for (const f of more) added.push([id, f]); }
+  }
+  return added;
+}
+// A sync that has to go round again: a post deleted here since a rule added it to a folder stays deleted (otherwise that
+// folder, which this device hadn't seen yet, would bring it back).
+function undoFill(M, L, added) {
+  for (const [id, f] of added) {
+    if (!own(M.idx, id) || (own(L.idx, id) && !binned(L, id))) continue;
+    M.idx[id] = M.idx[id].filter(x => x !== f);
+    if (!M.idx[id].length) { delete M.idx[id]; delete M.posts[id]; }
+  }
+}
+// The posts a sync may look up for the first time, as they are before it.
+const unread = M => Object.keys(M.idx).filter(id => M.posts[id] && !(+M.posts[id].lk > 0)).map(id => [id, M.posts[id]]);
 
 // ---------- inbox (posts shared from the X app) ----------
 function parseInbox(text) {
@@ -660,6 +759,8 @@ function linksOnly(M) {
 //   loadBase() / saveBase(base) snapshot of the last sync
 //   read()                      the current state
 //   write(next, prev)           store `next`, but only if the data still equals `prev`; resolve true if written
+//   loadRules() / saveRules(next, prev)   the rules of folders that fill themselves (store newRules(now, next, prev))
+// The answer's `also` lists what those rules added: [[postId, folderId], …].
 async function syncNow(ad, opts = {}) {
   const fetchFn = opts.fetch || ((u, o) => fetch(u, o));
   const cfg = (await ad.loadCfg()) || {};
@@ -669,17 +770,23 @@ async function syncNow(ad, opts = {}) {
   // Pictures this device has a copy of: opts.pics = { ids(), get(id) -> base64 }.
   const mine = opts.pics ? await opts.pics.ids().catch(() => []) : [];
 
+  const loadRules = async () => cleanRules(ad.loadRules ? await ad.loadRules() : null);
+  let told = [];   // what the rules added
+  const mineThen = new Set();   // of those, the posts this device had when a rule added them
+
   // Sync is off: only fill in previews for posts saved from a link.
   if (!cfg.repo || !cfg.token) {
     if (!previews) return { state: 'off' };
     for (let attempt = 0; attempt < 3; attempt++) {
       const L = await ad.read();
       if (!Object.keys(L.idx).some(id => due(L.posts[id]))) break;
-      const M = JSON.parse(JSON.stringify(L));
+      const M = JSON.parse(JSON.stringify(L)), before = unread(M);
       await enrich(M, fetchFn, budget, opts.pages, opts.hold);
+      told = fillFolders(M, await loadRules(), before);
       if (fp(M) === fp(L) || await ad.write(M, L)) break;
+      told = [];
     }
-    return { state: 'off' };
+    return { state: 'off', ...(told.length ? { also: told } : {}) };
   }
   if (!validRepo(cfg.repo)) throw new Error('repo');
   if (!validKey(cfg.token)) throw new Error('key');
@@ -694,7 +801,7 @@ async function syncNow(ad, opts = {}) {
     }
     const stored = await ad.loadBase();
     let base = stored && stored.repo === cfg.repo ? stored : null;
-    const L = await ad.read();
+    const L = await ad.read(), LR = await loadRules();
 
     let commit = null;
     try { commit = (await call(`/git/ref/heads/${encodeURIComponent(cfg.branch)}`)).object.sha; }
@@ -712,7 +819,7 @@ async function syncNow(ad, opts = {}) {
       catch (e) { if (e.status === 404 || e.status === 422) base = null; else throw e; }
     }
     const pending = (previews && Object.keys(L.idx).some(id => due(L.posts[id]))) || mine.some(id => own(L.idx, id) && L.posts[id] && !L.posts[id].pk);
-    if (base && base.commit === commit && base.lv === LV && fpSnap(base) === fp(L) && !pending) {
+    if (base && base.commit === commit && base.lv === LV && fpSnap(base) === fp(L) && !pending && (!ad.loadRules || base.rk === rulesKey(LR))) {
       return { state: 'ok', at: Date.now(), posts: Object.keys(L.idx).length, folders: Object.keys(L.folders).length, inbox: 0 };
     }
 
@@ -746,14 +853,26 @@ async function syncNow(ad, opts = {}) {
     // combine without the last-sync snapshot, so nothing on this device is removed.
     const valid = !!parsed && typeof parsed === 'object' && Array.isArray(parsed.folders);
     const M = merge(L, R, valid ? base : null);
+    // A damaged file counts as empty: the rules here are then written again.
+    const rulesE = files.find(x => x.path === RULES && x.type === 'blob');
+    let RR = {};
+    if (rulesE) { try { RR = cleanRules(JSON.parse(await call(`/git/blobs/${rulesE.sha}`, {}, true))); } catch (e) { if (e.status != null) throw e; } }
     const items = [];
     for (const e of inboxE) {
       try { const it = parseInbox(await call(`/git/blobs/${e.sha}`, {}, true)); if (it) items.push(it); }
       catch (err) { if (err.status !== 404) throw err; }
     }
+    undoFill(M, L, told.filter(x => mineThen.has(x[0])));
+    const had = new Set(Object.keys(M.idx).filter(id => !binned(M, id)));
     applyInbox(M, items, Date.now());
     tidyBin(M, Date.now());
+    const MR = keepRules(mergeRules(LR, RR), M.folders, L.folders, Date.now());
+    const before = new Map(unread(M));
+    for (const it of items) if (!had.has(it.id)) before.set(it.id, null);   // new: nothing was matched yet
     if (previews) await enrich(M, fetchFn, budget, opts.pages, opts.hold);
+    const filled = fillFolders(M, ad.loadRules ? MR : {}, before);
+    told.push(...filled);
+    for (const [id] of filled) if (own(L.idx, id)) mineThen.add(id);
 
     // Pictures not in the repository yet, a few at a time. One that fails is tried at a later sync.
     const there = new Set(files.filter(x => x.path.startsWith(PICS)).map(x => x.path)), pics = [];
@@ -779,13 +898,14 @@ async function syncNow(ad, opts = {}) {
 
     let head = commit;
     const others = Object.keys(M.idx).some(id => kindOf(id) !== 'x');
-    if (fp(M) !== fp(R) || pics.length || inboxE.length || !valid || !listE || !linksOk || dropped || (others && !linksE) || !(base && base.lv === LV)) {   // folders.txt too: a new repository starts with data.json only
+    if (fp(M) !== fp(R) || pics.length || inboxE.length || !valid || !listE || !linksOk || dropped || (others && !linksE) || !(base && base.lv === LV) || (ad.loadRules && rulesKey(MR) !== rulesKey(RR))) {   // folders.txt too: a new repository starts with data.json only
       const blob = await call('/git/blobs', { method: 'POST', body: JSON.stringify({ content: JSON.stringify(toBackup(M)), encoding: 'utf-8' }) });
       const list = await call('/git/blobs', { method: 'POST', body: JSON.stringify({ content: listText(M), encoding: 'utf-8' }) });
       const entries = [
         { path: DATA, mode: '100644', type: 'blob', sha: blob.sha },
         { path: LIST, mode: '100644', type: 'blob', sha: list.sha },
         { path: LINKS, mode: '100644', type: 'blob', sha: (await call('/git/blobs', { method: 'POST', body: JSON.stringify({ content: JSON.stringify(linksOnly(M)), encoding: 'utf-8' }) })).sha },
+        ...(ad.loadRules && rulesKey(MR) !== rulesKey(RR) ? [{ path: RULES, mode: '100644', type: 'blob', sha: (await call('/git/blobs', { method: 'POST', body: JSON.stringify({ content: JSON.stringify(MR), encoding: 'utf-8' }) })).sha }] : []),
         ...inboxE.map(e => ({ path: e.path, mode: '100644', type: 'blob', sha: null })),
         ...pics,
         // Pictures of posts that are gone for good go too.
@@ -801,12 +921,15 @@ async function syncNow(ad, opts = {}) {
     // The repository now holds M (this device's L plus the changes from elsewhere), so L becomes the
     // base: what differs between L and now is this device's new edit (a post saved and removed again
     // stays removed), and what differs between L and M came from elsewhere (so it isn't lost).
+    const rk = ad.loadRules ? { rk: rulesKey(MR) } : {};
+    if (ad.loadRules && rulesKey(MR) !== rulesKey(LR)) await ad.saveRules(MR, LR);
     if (fp(M) !== fp(L) && !(await ad.write(M, L))) {
-      await ad.saveBase({ repo: cfg.repo, commit: head, lv: LV, ...snap(L) });
+      await ad.saveBase({ repo: cfg.repo, commit: head, lv: LV, ...snap(L), ...rk });
       continue;
     }
-    await ad.saveBase({ repo: cfg.repo, commit: more ? '' : head, lv: LV, ...snap(M) });   // '' = look again next time
-    return { state: 'ok', at: Date.now(), posts: Object.keys(M.idx).length, folders: Object.keys(M.folders).length, inbox: items.length };
+    await ad.saveBase({ repo: cfg.repo, commit: more ? '' : head, lv: LV, ...snap(M), ...rk });   // '' = look again next time
+    told = told.filter(([id, f], i) => own(M.idx, id) && M.idx[id].includes(f) && told.findIndex(x => x[0] === id && x[1] === f) === i);
+    return { state: 'ok', at: Date.now(), posts: Object.keys(M.idx).length, folders: Object.keys(M.folders).length, inbox: items.length, ...(told.length ? { also: told } : {}) };
   }
   return { state: 'busy' };
 }
@@ -829,7 +952,7 @@ function sync(ad, opts) {
   return running;
 }
 
-const PF = { ttUser, siteOf, picUrl, picPath, fetchPic, RX, KINDS, kindOf, isId, parseLink, pageInfo, lookupLink, MAX_TEXT, NEW_FOLDER, NEW_NAME, empty, cleanPost, fromBackup, toBackup, listText, snap, fp, merge, mergeDetails, parseInbox, applyInbox, lookup, needsLookup, counts, hasCounts, enrich, describe, validRepo, validKey, cleanKey, sync, syncNow, newId, TRASH, TRASH_NAME, KEEP_DAYS, tidyBin, binned };
+const PF = { ttUser, siteOf, picUrl, picPath, fetchPic, RX, KINDS, kindOf, isId, parseLink, pageInfo, lookupLink, MAX_TEXT, NEW_FOLDER, NEW_NAME, empty, cleanPost, fromBackup, toBackup, listText, snap, fp, merge, mergeDetails, parseInbox, applyInbox, lookup, needsLookup, counts, hasCounts, enrich, describe, validRepo, validKey, cleanKey, sync, syncNow, newId, TRASH, TRASH_NAME, KEEP_DAYS, tidyBin, binned, cleanRule, cleanRules, rulesKey, mergeRules, newRules, moveRule, ruleHits, autoFolders };
 // Everything to show in the viewer for a post, looked up when it's opened (nothing is stored):
 // X: every photo, and videos/GIFs as a playable MP4 (the best one up to 1280 wide); YouTube: its
 // player. null: nothing playable here (open it on the site); undefined: couldn't reach the look-up.
