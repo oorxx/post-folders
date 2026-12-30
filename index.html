@@ -2088,21 +2088,26 @@ function makeMV() {
   const d = document.getElementById('mv'), q = s => d.querySelector(s);
   const stage = q('.mvs'), cnt = q('.mvc'), note = q('.mvn'), open = q('.mvo');
   let items = [], at = 0, token = 0, thumb = null, g = null;
-  // TikTok's player tells the page around it when it is ready or has failed. Failed, or silent for 12 seconds: a plain
-  // note instead of its error screen.
+  // TikTok's player tells the page around it when it has failed. Often that passes: it is tried once more by itself, then
+  // a plain note stands there instead of its error screen. No time limit: a slow start is not a failure.
   let offTT = null;
   function watchTT(el) {
-    const stop = () => { clearTimeout(t); removeEventListener('message', hear); offTT = null; };
-    const fail = () => { stop(); if (!el.isConnected) return; const b = document.createElement('div'); b.className = 'nott'; b.innerHTML = '<b>TikTok won’t play this one here</b><span>It does play on TikTok itself.</span>'; const a = document.createElement('a'); a.className = 'o-go'; a.href = open.href; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Open on TikTok'; b.append(a); el.replaceWith(b); note.textContent = ''; };
+    let again = false;
+    const stop = () => { removeEventListener('message', hear); offTT = null; };
+    const fail = () => {
+      if (!el.isConnected) return stop();
+      if (!again) { again = true; el.src = el.src; return; }
+      stop();
+      const b = document.createElement('div'), a = document.createElement('a'); b.className = 'nott';
+      b.innerHTML = '<b>TikTok can’t play this one here</b><span>It may still play on TikTok itself.</span>';
+      a.className = 'o-go'; a.href = open.href; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Open on TikTok';
+      b.append(a); el.replaceWith(b); note.textContent = '';
+    };
     const hear = e => {
       if (e.source !== el.contentWindow || !e.data) return;
       const k = e.origin === 'https://www.tiktok.com' && e.data['x-tiktok-player'] ? e.data.type : e.origin === 'https://oorxx.github.io' ? e.data.pf : '';
-      if (k === 'here') { clearTimeout(t); t = setTimeout(fail, 12000); }
-      else if (k === 'onPlayerError') fail();
-      else if (k === 'onPlayerReady' || k === 'onStateChange') clearTimeout(t);
+      if (k === 'onPlayerError' || k === 'onError') fail();
     };
-    let t = 0;
-    if (location.protocol !== 'chrome-extension:') t = setTimeout(fail, 12000);   // in the extension only once play.html says it is there
     addEventListener('message', hear);
     offTT = stop;
   }
