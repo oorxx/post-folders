@@ -21,7 +21,12 @@ if (typeof PF === 'object' && PF.embedOk && PF.embedOk(u)) {
   f.title = 'Video';
   f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen; clipboard-write';
   f.allowFullscreen = true;
+  // TikTok's player says when it is ready or has failed: only that word is passed on to the viewer.
+  addEventListener('message', e => {
+    if (e.source === f.contentWindow && e.origin === 'https://www.tiktok.com' && e.data && e.data['x-tiktok-player'] && /^on(PlayerReady|PlayerError|StateChange)$/.test(e.data.type)) parent.postMessage({ pf: e.data.type }, '*');
+  });
   document.body.append(f);
+  parent.postMessage({ pf: 'here' }, '*');
 }
 </script>
 </body>
