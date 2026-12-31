@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="en" data-look="blue"><head><meta charset="utf-8"><title>Streams</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Rt1i/nbanFMid4V0uDCEIyrxfl3yAUiiQ37BodZiQ4c=' 'sha256-EuEz/M+tef8O6jfN9ZdxPR/q6ePFGM2jRfgWA5l1YNQ='; style-src 'unsafe-inline'; img-src 'self' https: data:; manifest-src 'self'; connect-src https://kick.com https://api.ivr.fi https://decapi.me https://www.youtube.com https://7tv.io wss://ws-us2.pusher.com wss://irc-ws.chat.twitch.tv; frame-src https://player.kick.com https://player.twitch.tv https://www.youtube.com; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Streams">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="format-detection" content="telephone=no"><meta name="theme-color" content="#17212b">
+<script>(() => { const d = document.documentElement, q = s => matchMedia(s).matches; try { d.dataset.look = JSON.parse(localStorage.getItem('st.look')) || 'blue'; } catch { /* first time */ }
+if (d.dataset.look === 'light' || d.dataset.look === 'blue' && q('(prefers-color-scheme:light)')) document.querySelector('[name=apple-mobile-web-app-status-bar-style]').content = 'default'; })();</script>
+<link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-180.png"><link rel="manifest" href="manifest.webmanifest">
+<style>
+/* the four looks. Blue follows the phone's light and dark; the others stay as chosen. One accent: a soft blue */
+:root{color-scheme:dark;--ink:#eef3f6;--dim:#a3b0ba;--desk:#17212b;--desk2:#111921;--panel:#22303c;--key:#2f3f4e;--fill:rgba(255,255,255,.07);--line:rgba(255,255,255,.09);--bar:rgba(19,28,37,.78);--go:#62aef2;--on:#0b1620;--warn:#f3a3a3;--sh:0 12px 40px rgba(0,0,0,.45);--ease:cubic-bezier(.2,.8,.3,1);--top:env(safe-area-inset-top);--bot:env(safe-area-inset-bottom)}
+[data-look=dark]{--ink:#f1f1f0;--dim:#a8aaad;--desk:#1e1f21;--desk2:#17181a;--panel:#2b2d30;--key:#3a3d41;--bar:rgba(25,26,28,.78)}
+[data-look=black]{--ink:#f1f1f0;--dim:#a0a2a5;--desk:#000;--desk2:#000;--panel:#1b1c1e;--key:#2a2c2f;--bar:rgba(6,6,7,.78)}
+[data-look=light]{color-scheme:light;--ink:#1c1d1f;--dim:#55585c;--desk:#f4f4f3;--desk2:#ececea;--panel:#fdfdfc;--key:#fff;--fill:rgba(20,24,30,.06);--line:rgba(20,24,30,.1);--bar:rgba(246,246,245,.8);--go:#1f6fb5;--on:#fff;--warn:#9c2438;--sh:0 12px 40px rgba(30,40,50,.22)}
+@media(prefers-color-scheme:light){[data-look=blue]{color-scheme:light;--ink:#16212b;--dim:#4a5863;--desk:#eef3f7;--desk2:#e2eaf0;--panel:#fbfdfe;--key:#fff;--fill:rgba(22,40,56,.065);--line:rgba(22,40,56,.1);--bar:rgba(240,245,249,.8);--go:#1f6fb5;--on:#fff;--warn:#9c2438;--sh:0 12px 40px rgba(30,50,70,.22)}}
+
+*,:before,:after{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;overflow:clip;background:var(--desk);-webkit-text-size-adjust:100%}
+body{position:fixed;inset:0;height:var(--vh,100%);overscroll-behavior:none;font:400 15px/21px -apple-system,"SF Pro Text","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+button,input,textarea{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;outline:0;border-radius:0;-webkit-appearance:none;appearance:none}
+button,a{cursor:pointer;touch-action:manipulation;text-align:left;color:inherit;text-decoration:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+input,textarea{touch-action:manipulation;user-select:text;-webkit-user-select:text}
+h1,h2,p{margin:0;font-size:inherit;font-weight:inherit}img{-webkit-user-drag:none}[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--go);outline-offset:2px}
+h1{font-size:30px;line-height:36px;font-weight:700;letter-spacing:-.022em}h2,.h2{font-size:17px;line-height:22px;font-weight:600;letter-spacing:-.01em}
+.d{color:var(--dim)}.s{font-size:13px;line-height:18px}.num{font-variant-numeric:tabular-nums}
+.one{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.two{display:-webkit-box!important;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.tx{flex:1;min-width:0}.tx>*{display:block}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+.ico{width:44px;height:44px;display:grid;place-items:center;flex:none;transition:transform .16s var(--ease)}.ico:active{transform:scale(.92)}
+.go,.key,.txt{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;font-weight:600;transition:transform .16s var(--ease),filter .16s}
+.go{height:50px;padding:0 24px;border-radius:16px;font-size:17px;color:var(--on);background:var(--go)}.key{height:44px;padding:0 20px;border-radius:14px;background:var(--key);box-shadow:0 1px 2px rgba(0,0,0,.14)}.txt{height:44px;padding:0 8px;color:var(--go)}.txt.bad{color:var(--warn)}
+.go:active,.key:active{transform:scale(.98);filter:brightness(.94)}.txt:active{opacity:.6}.go:disabled{opacity:.45}
+@media(hover:hover){.go:hover,.key:hover{filter:brightness(1.06)}}
+
+.pane{position:absolute;inset:0;overflow:hidden auto;overscroll-behavior:contain;background:linear-gradient(var(--desk),var(--desk2)) fixed}
+:root{--l:max(16px,env(safe-area-inset-left));--r:max(16px,env(safe-area-inset-right))}
+.in_{padding:calc(var(--top) + 8px) var(--r) calc(88px + max(12px,var(--bot))) var(--l);max-width:900px;margin:0 auto}
+.pane,.menu,dialog{scrollbar-width:none}@media(hover:hover){.pane,.menu,dialog{scrollbar-width:thin;scrollbar-color:var(--line) transparent}}
+#tabs{position:absolute;left:0;right:0;bottom:0;display:flex;padding:0 var(--r) max(8px,var(--bot)) var(--l);background:var(--bar);-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);box-shadow:0 -.5px 0 var(--line)}
+#tabs button{flex:1;height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:11px;line-height:14px;font-weight:500;color:var(--dim)}#tabs [aria-current]{color:var(--go);font-weight:600}#tabs svg{width:24px;height:24px}
+.head{display:flex;align-items:center;gap:8px;min-height:52px;flex:none}.head h1{flex:1;min-width:0}.head .ico:last-child{margin-right:-10px}.head .back{margin-left:-12px}
+#detail{z-index:5;display:flex;flex-direction:column;overflow:hidden;padding-top:var(--top);transform:translateX(100%);visibility:hidden;transition:transform .34s var(--ease),visibility 0s .34s}
+body.in #detail{transform:none;visibility:visible;transition:transform .34s var(--ease)}
+#list,#tabs{transition:transform .34s var(--ease),opacity .34s}body.in #list,body.in #tabs{transform:translateX(-22%);opacity:.4;visibility:hidden;transition:transform .34s var(--ease),opacity .34s,visibility 0s .34s}
+#detail>.head{padding:0 var(--r) 0 var(--l)}
+
+/* who is live: the picture, and what it is under it. Nothing lies on the picture */
+.sec{margin:28px 0 4px}.sec.first{margin-top:12px}
+.lives{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));align-items:start;gap:26px 16px;margin-top:8px}.lives:empty{display:none}
+.live{display:block;width:100%;min-width:0}
+.shot{position:relative;display:grid;place-items:center;aspect-ratio:16/9;margin-bottom:12px;border-radius:18px;overflow:hidden;background:var(--fill);transition:transform .2s var(--ease)}
+.live:active .shot{transform:scale(.985)}.shot>.pic{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.shot>.face{width:72px;height:72px;font-size:26px}
+.about{display:flex;gap:12px;align-items:flex-start}
+.face{width:44px;height:44px;border-radius:50%;flex:none;object-fit:cover;background:var(--fill);display:grid;place-items:center;font-style:normal;font-weight:600;color:var(--dim)}
+.line{display:flex;align-items:center;gap:12px;width:100%;min-height:62px}.line:active{opacity:.6}.quiet .face{filter:grayscale(1);opacity:.65}.quiet .tx>:first-child{color:var(--dim)}
+.off_{display:flex;align-items:center;gap:8px;margin:2px 0 12px;color:var(--dim)}.off_:before{content:"";flex:none;width:7px;height:7px;border-radius:4px;background:var(--warn)}
+.hint{display:flex;align-items:flex-start;gap:8px;margin-top:28px;color:var(--dim)}.hint .ico{margin:-10px -10px 0 0}
+
+/* adding: one field for a name, a link, or a whole list */
+.field{display:flex;align-items:flex-start;gap:4px;border-radius:16px;background:var(--fill);padding:0 4px 0 16px;transition:box-shadow .16s}.field:focus-within{box-shadow:0 0 0 2px var(--go)}
+.field textarea,.field input{flex:1;min-width:0;height:52px;max-height:160px;padding:15px 0;font-size:17px;line-height:22px;resize:none;display:block;scrollbar-width:none}.field :focus-visible{outline:0}.field ::placeholder{color:var(--dim);opacity:1}
+.field .txt{height:52px;padding:0 12px}
+.found{margin-top:8px}.found:empty{display:none}
+.tick{width:26px;height:26px;border-radius:50%;flex:none;display:grid;place-items:center;color:transparent;box-shadow:inset 0 0 0 1.5px var(--dim)}.tick svg{width:16px;height:16px;stroke-width:2.4}[aria-checked=true]>.tick{background:var(--go);color:var(--on);box-shadow:none}
+.first_{max-width:460px;margin:0 auto;padding-top:max(24px,9vh)}.first_ h1+p{margin:6px 0 20px}.first_ .go{width:100%;margin-top:12px}.first_ .fine{margin-top:16px}
+dialog{border:0;color:var(--ink);background:var(--panel);width:min(440px,calc(100vw - 24px));max-width:none;max-height:min(86dvh,720px);overflow:auto;overscroll-behavior:contain;padding:20px;border-radius:26px;box-shadow:var(--sh);transition:opacity .2s,transform .28s var(--ease)}
+@starting-style{dialog[open]{opacity:0;transform:translateY(16px) scale(.98)}}
+dialog::backdrop{background:rgba(0,0,0,.42)}dialog>p{margin:4px 0 14px}dialog>.field{margin-top:14px}
+.acts{display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-top:18px}.acts .left{margin-right:auto;margin-left:-8px}
+@media(max-width:899px){dialog{margin:auto auto max(12px,var(--bot))}dialog.high{margin:calc(var(--top) + 12px) auto auto}}
+
+/* marks */
+.mark{display:flex;align-items:center;gap:12px;width:100%;min-height:64px}.mark:active{opacity:.6}
+
+/* watching: the site's own player, the words under it, the chat, and the bar for the thumb */
+.stage{position:relative;flex:none;width:100%;aspect-ratio:16/9;background:#000;overflow:hidden}
+.stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+#meta{flex:none;padding:12px 16px 4px}
+#chat{position:relative;flex:1;min-height:0}
+#lines{position:absolute;inset:0;overflow:hidden auto;overscroll-behavior:contain;padding:4px 16px 8px;overflow-anchor:none;scrollbar-width:none;-webkit-mask:linear-gradient(transparent,#000 16px);mask:linear-gradient(transparent,#000 16px)}#lines::-webkit-scrollbar{display:none}
+#lines>div{padding:3px 0;overflow-wrap:anywhere}#lines>.say{color:var(--dim);font-size:13px;line-height:18px}
+#lines b{font-weight:600;color:var(--night)}[data-look=light] #lines b{color:var(--day)}@media(prefers-color-scheme:light){[data-look=blue] #lines b{color:var(--day)}}#lines .em{height:24px;max-width:96px;vertical-align:-7px;margin:0 1px}
+.bdg{display:inline-flex;gap:3px;vertical-align:-3px;margin-right:5px}.bdg img,.bdg svg{width:16px;height:16px;display:block;object-fit:contain}.bdg svg{fill:currentColor}
+#down{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);height:36px;padding:0 16px;border-radius:18px;font-size:13px;font-weight:600;background:var(--key);box-shadow:0 4px 14px rgba(0,0,0,.25)}
+#alone{display:grid;justify-items:start;gap:4px;padding:8px 16px}
+#slip{flex:none;margin:0 12px 4px;padding:6px 8px 8px 16px;border-radius:20px;background:var(--fill)}
+#slip .r{display:flex;align-items:center;gap:8px;min-height:44px}#slip input{flex:1;min-width:0;height:44px;font-size:16px}#slip input:focus-visible{outline:0}#slip input::placeholder{color:var(--dim);opacity:1}
+#bar{flex:none;padding:8px 12px max(14px,var(--bot))}#bar .go{width:100%;border-radius:20px;height:58px;font-size:18px}
+#side{display:none}
+body.typing #bar,body.typing #meta{display:none}
+
+/* a mark opened */
+#mark{padding:4px var(--r) max(24px,var(--bot)) var(--l);overflow:hidden auto}#mark .field{margin:16px 0 8px}#mark .line_{display:flex;flex-wrap:wrap;gap:4px 16px;margin:8px 0 0 -8px}
+#idle{flex:1;display:grid;place-content:center;justify-items:center;text-align:center;gap:4px;padding:24px}#idle p{max-width:320px}
+
+.menu{position:fixed;z-index:30;width:max-content;min-width:216px;max-width:min(320px,calc(100vw - 24px));max-height:min(480px,76vh);overflow:auto;padding:6px;border-radius:20px;background:var(--panel);box-shadow:0 0 0 .5px var(--line),var(--sh);transition:opacity .14s,transform .18s var(--ease);transform-origin:100% 0}.menu.shut{opacity:0;transform:scale(.96);pointer-events:none}
+.menu>button,.menu>a{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:0 12px;border-radius:14px;font-size:16px}.menu>:is(button,a):active{background:var(--fill)}@media(hover:hover){.menu>:is(button,a):hover{background:var(--fill)}}.menu .bad{color:var(--warn)}
+.menu>hr{border:0;height:1px;margin:6px 12px;background:var(--line)}.menu>p{padding:8px 12px 2px}.menu [role=menuitemradio]:after{content:"";width:8px;height:8px;border-radius:4px;margin-left:auto}.menu [aria-checked=true]{font-weight:600}.menu [aria-checked=true]:after{background:var(--go)}
+.toast{position:fixed;left:50%;bottom:calc(80px + max(8px,var(--bot)));z-index:40;min-height:46px;max-width:calc(100vw - 32px);width:max-content;padding:12px 20px;display:flex;align-items:center;gap:8px;border-radius:23px;background:var(--key);box-shadow:0 0 0 .5px var(--line),var(--sh);transform:translateX(-50%);transition:transform .28s var(--ease),opacity .18s}.toast.shut{opacity:0;transform:translate(-50%,16px);pointer-events:none}.toast button{margin:-12px -12px -12px 0;height:46px;padding:0 12px;font-weight:600;color:var(--go)}
+body.in .toast{bottom:calc(96px + var(--bot))}
+
+@media(prefers-reduced-transparency:reduce){#tabs{background:var(--desk2);-webkit-backdrop-filter:none;backdrop-filter:none}}
+
+/* the phone on its side: the picture as large as it goes, Mark beside it, the chat over the picture if wanted */
+@media(orientation:landscape) and (max-height:500px) and (max-width:1000px){
+#detail.watch{display:grid;grid-template-columns:minmax(0,1fr) 116px;grid-template-rows:minmax(0,1fr);padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left);background:#000}
+#detail.watch>.head,#detail.watch>#meta,#detail.watch>#bar{display:none}
+#detail.watch .stage{grid-area:1/1;height:100%;width:auto;aspect-ratio:auto;max-width:100%}
+#detail.watch #chat{grid-area:1/1;align-self:end;width:min(46%,340px);height:62%;margin:0 0 34px 8px;pointer-events:none;z-index:2;color:#fff;text-shadow:0 1px 3px #000,0 0 2px #000}#detail.watch #chat .bdg svg{filter:drop-shadow(0 1px 2px #000)}#detail.watch.nochat #chat,#detail.watch #down,#detail.watch #alone{display:none}
+#detail.watch #lines b{color:var(--night)!important}#detail.watch #lines>.say{color:#ddd}#detail.watch #lines{font-size:14px;line-height:19px;-webkit-mask:linear-gradient(transparent,#000 40%);mask:linear-gradient(transparent,#000 40%)}
+#side{grid-area:1/2;display:flex;flex-direction:column;align-items:center;padding-top:clamp(12px,calc(50vh - 130px),64px);gap:12px;color:#fff}#side .go{width:92px;height:92px;padding:0;border-radius:28px}#side .ico{width:52px;height:52px;color:#e8e8e8}
+/* under the buttons, never over the picture; a name can be given later in Marks */
+#detail.watch #slip{grid-area:1/2;align-self:end;margin:0;padding:0 4px 4px;background:none;color:#fff}#slip .r{flex-direction:column;gap:0;min-height:0;text-align:center;font-size:13px;line-height:16px}#slip .r+.r{display:none}#slip .txt{height:40px;padding:0 20px;font-size:15px;color:#62aef2}
+}
+@media(orientation:landscape) and (max-height:370px) and (max-width:1000px){#side{gap:4px;padding-top:8px}#side .go{height:72px;border-radius:24px}#side .ico{height:44px}}
+/* a wide window: the list on the left, the picture large, the chat beside it */
+@media(min-width:1001px),(min-width:900px) and (min-height:501px){
+#list{inset:56px auto 0 0;width:360px;transform:none!important;opacity:1!important;visibility:visible!important;background:none}#tabs{inset:0 auto auto 0;width:360px;padding:10px 24px 0;gap:20px;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;transform:none!important;opacity:1!important;visibility:visible!important}#tabs svg{display:none}#tabs button{flex:none;height:44px;font-size:15px;line-height:20px}
+body{background:linear-gradient(var(--desk),var(--desk2))}#list .in_{padding:8px 24px 40px}#detail{left:360px;transform:none;visibility:visible;transition:none!important;background:none;box-shadow:-1px 0 0 var(--line)}#detail .back{display:none}#detail>.head{padding:8px 28px 4px}
+#detail.watch{display:grid;grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:auto auto auto auto minmax(0,1fr)}
+#detail.watch>.head{grid-area:1/1/2/3}#detail.watch .stage{grid-area:2/1;width:auto;margin-left:28px;border-radius:18px;max-height:calc(100dvh - 240px)}#detail.watch #meta{grid-area:3/1;padding:16px 0 0 28px}
+#detail.watch #chat{grid-area:2/2/6/3;margin:0 12px 16px}#detail.watch #bar{grid-area:4/1;padding:16px 0 12px 28px;width:min(420px,100%)}#detail.watch #slip{grid-area:5/1;align-self:start;margin:0 0 0 28px;width:min(420px,100% - 28px)}
+#mark{padding:4px 28px;max-width:560px}.toast,body.in .toast{bottom:32px}.live:hover .shot{transform:translateY(-2px)}}
+@media(prefers-reduced-motion:reduce){*,:before,:after{transition-duration:.01ms!important}}
+@media(prefers-contrast:more){:root{--dim:var(--ink)}}
+h2:focus{outline:0}
+</style></head>
+<body>
+<main id="list" class="pane"><div class="in_"></div></main>
+<nav id="tabs"><button data-tab="live" aria-current="page"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="6.500" width="18" height="12" rx="3.500"/><path d="m10.500 10 4 2.500-4 2.500z" fill="currentColor"/></svg>Live</button><button data-tab="marks"><svg class="i" viewBox="0 0 24 24"><path d="M7 4.500h10a1.500 1.500 0 0 1 1.500 1.500v13.500L12 15.300l-6.500 4.200V6A1.500 1.500 0 0 1 7 4.500z"/></svg>Marks</button></nav>
+<main id="detail" class="pane"></main>
+<div id="menu" class="menu shut" role="menu"></div>
+<script>
+'use strict';
+const $ = (s, r = document) => r.querySelector(s), B = document.body, ROOT = document.documentElement, L = $('#list .in_'), D = $('#detail');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), on = (el, f) => el && el.addEventListener('click', f);
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1, ALONE = navigator.standalone === true || matchMedia('(display-mode:standalone)').matches;
+const THIS = IOS || /Mobi|Android/.test(navigator.userAgent) ? 'phone' : 'computer';
+const WIDE = matchMedia('(min-width:1001px),(min-width:900px) and (min-height:501px)');
+const FULL = `Not saved: this ${THIS} is full, or the browser blocks saving`, unsaved = new Set(); // what could not be written; it is then not read back either
+const keep = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('st.' + k)) ?? d; } catch { return d; } }, set: (k, v, quiet) => { const put = () => localStorage.setItem('st.' + k, JSON.stringify(v)); try { try { put(); } catch { localStorage.removeItem('st.known'); put(); } unsaved.delete(k); return true; } catch { unsaved.add(k); if (!quiet) say(FULL); return false; } } };
+const NAME = { kick: 'Kick', twitch: 'Twitch', youtube: 'YouTube', tiktok: 'TikTok', x: 'X' }, SITES = Object.keys(NAME);
+// seconds the official player is behind the broadcast. Kick's was measured (0 to 2, plus its buffer); the others are close guesses
+const BEHIND = { kick: 3, twitch: 6, youtube: 0 }, LEAD = 10; // a mark's link starts this many seconds earlier, as in StreamPip
+const svg = d => `<svg class="i" viewBox="0 0 20 20">${d}</svg>`, ico = { back: svg('<path d="m12.500 4-6 6 6 6"/>'), more: svg('<path d="M4 10h.01M10 10h.01M16 10h.01" stroke-width="2.800"/>'), plus: svg('<path d="M10 4v12M4 10h12"/>'), x: svg('<path d="m5.500 5.500 9 9m0-9-9 9"/>'), tick: svg('<path d="m4.500 10.500 3.500 3.500 7.500-8"/>'), chat: svg('<path d="M3 5.200A1.700 1.700 0 0 1 4.700 3.500h10.600A1.700 1.700 0 0 1 17 5.200v6.600a1.700 1.700 0 0 1-1.700 1.700H9l-4 3.200v-3.200h-.3A1.700 1.700 0 0 1 3 11.800z"/>') };
+
+// All that is kept, and only here: the list, the marks, the look, and the public numbers and pictures of the channels on the list
+const rows_ = k => { const a = keep.get(k, null); return Array.isArray(a) ? a.filter(x => x && typeof x === 'object' && x.i) : null; };
+let list = rows_('list') || [], marks = rows_('marks') || [], known = { ...keep.get('known', {}) }, tab = 'live', W = null, M = null;
+const live = new Map(); // streamer's i -> {ok, sites, bad}
+// only what is needed for the names on the list; a name that was looked up and not added leaves nothing behind
+function keepKnown() { const o = {}; for (const s of list) for (const k of ['kick:' + s.kick, 'twitch:' + s.twitch, 'youtube:' + s.yv, 'youtube:' + s.yc]) if (known[k]) o[k] = known[k]; keep.set('known', o, true); }
+// a second tab may have changed the list or the marks: take that over, but keep the same objects, as an open page points at them
+function reread() {
+  const same_ = (a, k) => { const b = !unsaved.has(k) && rows_(k); if (!b || JSON.stringify(a) === JSON.stringify(b)) return; const old = new Map(a.map(x => [x.i, x])); a.splice(0, a.length, ...b.map(x => { const o = old.get(x.i); if (!o) return x; for (const y in o) if (!(y in x)) delete o[y]; return Object.assign(o, x); })); return true; };
+  const l = same_(list, 'list'), m = same_(marks, 'marks'); if (l) { known = { ...keep.get('known', {}), ...known }; mirror(); } return l || m;
+}
+const uid = () => [...crypto.getRandomValues(new Uint8Array(6))].map(x => x.toString(16).padStart(2, '0')).join('');
+const many = n => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(1).replace('.0', '') + 'K' : Number(n).toLocaleString('en-US');
+const clock = s => { s = Math.max(0, Math.floor(s)); return (s >= 3600 ? Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') : Math.floor(s / 60)) + ':' + String(s % 60).padStart(2, '0'); };
+const handle = s => (s.kick || s.twitch || s.youtube || s.tiktok || s.x || s.yv || s.yc || '').replace(/^@/, ''), info = (p, h) => known[p + ':' + h];
+const nameOf = s => s.n || info('kick', s.kick)?.n || info('twitch', s.twitch)?.n || info('youtube', s.yc)?.n || info('youtube', s.yv)?.n || (handle(s) === s.yc ? 'YouTube channel' : handle(s));
+const faceOf = s => info('kick', s.kick)?.f || info('twitch', s.twitch)?.f || '';
+const face = (n, f) => f ? `<img class="face" src="${esc(f)}" alt="" data-l="${esc(n[0] || '')}">` : `<i class="face">${esc((n[0] || '').toUpperCase())}</i>`;
+document.addEventListener('error', e => { const i = e.target; if (i.tagName === 'IMG' && i.dataset.l != null) { const f = document.createElement('i'); f.className = 'face'; f.textContent = i.dataset.l.toUpperCase(); i.replaceWith(f); } }, true);
+const has = (s, p) => p === 'youtube' ? s.youtube || s.yv || s.yc : s[p], shows = s => s.kick || s.twitch;
+const url = (s, p) => ({ kick: 'https://kick.com/' + s.kick, twitch: 'https://www.twitch.tv/' + s.twitch, youtube: s.yv ? 'https://www.youtube.com/watch?v=' + s.yv : s.yc ? `https://www.youtube.com/channel/${s.yc}/live` : `https://www.youtube.com/${s.youtube}/live`, tiktok: `https://www.tiktok.com/@${s.tiktok}/live`, x: 'https://x.com/' + s.x })[p];
+const out = (h, t, c = '') => `<a class="${c}" href="${esc(h)}" target="_blank" rel="noopener noreferrer">${t}</a>`;
+
+// ---------- small things: a word at the bottom, a dialog, a menu
+let sayT = 0;
+function say(text, undo, ms = 4000) {
+  $('.toast')?.remove(); clearTimeout(sayT); const e = document.createElement('div'); e.className = 'toast shut'; e.setAttribute('role', 'status'); e.append(text);
+  const away = () => { e.classList.add('shut'); setTimeout(() => e.remove(), 300); }; if (undo) { const b = document.createElement('button'); b.textContent = 'Undo'; b.onclick = () => { undo(); away(); }; e.append(b); ms = 7000; }
+  ([...document.querySelectorAll('dialog[open]')].pop() || B).append(e); e.offsetWidth; e.classList.remove('shut'); sayT = setTimeout(away, ms);
+}
+function dialog(h, high) { const d = document.createElement('dialog'); if (high) d.className = 'high'; d.innerHTML = h; B.append(d); if (!$('[autofocus]', d)) { const t = $('h2', d); t.tabIndex = -1; t.autofocus = true; } d.addEventListener('click', e => { const r = d.getBoundingClientRect(); if (e.target.closest('[data-shut]') || e.target === d && (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right)) d.close(); }); d.addEventListener('close', () => d.remove()); d.showModal(); return d; }
+const menuE = $('#menu'); let menuOf = null;
+function popup(b, h, f) { if (menuOf === b) return unpop(); menuOf = b; menuE.innerHTML = h; menuE.scrollTop = 0; const r = b.getBoundingClientRect(), t = r.bottom + 4; menuE.style.right = Math.max(10, innerWidth - r.right) + 'px'; menuE.style.top = Math.max(10, Math.min(t, innerHeight - menuE.offsetHeight - 10)) + 'px'; menuE.classList.remove('shut'); menuE.onclick = e => { const x = e.target.closest('button,a'); if (!x) return; unpop(); if (x.tagName === 'BUTTON') f(x.dataset); }; }
+const unpop = () => { menuOf = null; menuE.classList.add('shut'); }, beside = e => { if (menuOf && !menuE.contains(e.target) && !menuOf.contains(e.target)) unpop(); };
+addEventListener('pointerdown', beside, true); addEventListener('wheel', beside, { passive: true }); addEventListener('touchmove', beside, { passive: true });
+async function copy(t, done) { try { await navigator.clipboard.writeText(t); say(done); } catch { const d = dialog(`<h2>Copy this</h2><div class="field"><textarea readonly></textarea></div><div class="acts"><button class="key" data-shut>Done</button></div>`, true); $('textarea', d).value = t; $('textarea', d).select(); } }
+const share = t => navigator.share({ text: t }).catch(e => { if (e.name !== 'AbortError') copy(t, 'Copied'); });
+
+// ---------- what the sites say publicly. No sign-in, no cookies, no key
+class Gone extends Error {}
+let hid = 0; const seen = () => document.hidden && new Promise(k => document.addEventListener('visibilitychange', k, { once: true })); // hid: how often the page was put away
+async function get(u, o = {}) { // waits while the page is out of sight; what the phone cut off meanwhile is asked once more
+  while (document.hidden) await seen(); const h = hid;
+  try { const r = await fetch(u, { credentials: 'omit', signal: AbortSignal.timeout?.(12000), ...o }); if (r.status === 404) throw new Gone('404'); if (!r.ok) throw new Error(r.status); return await (o.text ? r.text() : r.json()); } catch (e) { if (h === hid || e instanceof Gone) throw e; return get(u, o); }
+}
+const utc = t => t ? Date.parse(/Z|\+/.test(t) ? t : t.replace(' ', 'T') + 'Z') || 0 : 0;
+const learn = (p, h, o) => { known[p + ':' + h] = { ...o, at: Date.now() }; }, fresh = k => k && Date.now() - k.at < 3 * 864e5;
+const kickUrl = h => 'https://kick.com/api/v2/channels/' + encodeURIComponent(h);
+async function kickAll(h) { // everything about one channel; also what its chat needs
+  const c = await get(kickUrl(h)); learn('kick', h, { id: c.id, u: c.user_id, r: c.chatroom?.id, n: c.user?.username || h, f: c.user?.profile_pic || '', fans: +c.followers_count || 0 }); return c;
+}
+async function kick(h) { const c = fresh(info('kick', h)) ? (await get(kickUrl(h) + '/livestream')).data : (await kickAll(h)).livestream; return c && c.is_live !== false ? { p: 'kick', h, t: String(c.session_title || '').slice(0, 300), v: c.viewers ?? c.viewer_count ?? 0, s: utc(c.created_at), pic: `https://web.kick.com/api/v1/channels/${info('kick', h).id}/thumbnail.jpeg?height=720` } : null; }
+// Twitch gives nothing to other pages without a key. Two free public helpers do: ivr.fi answers for the whole list at once, decapi.me name by name if ivr.fi is down
+async function twitch(hs) {
+  const r = new Map(), pic = h => `https://static-cdn.jtvnw.net/previews-ttv/live_user_${h}-640x360.jpg`;
+  try {
+    for (let i = 0; i < hs.length; i += 40) { const part = hs.slice(i, i + 40), l = await get('https://api.ivr.fi/v2/twitch/user?login=' + part.join(',')).catch(e => { if (e instanceof Gone) return []; throw e; }); for (const h of part) r.set(h, new Gone('404'));
+      for (const u of l) { const s = u.stream; learn('twitch', u.login, { id: u.id, n: u.displayName || u.login, f: (u.logo || '').replace('600x600', '150x150'), fans: u.followers || 0 }); r.set(u.login, s ? { p: 'twitch', h: u.login, t: (s.title || '').slice(0, 300), v: s.viewersCount || 0, s: utc(s.createdAt), pic: pic(u.login) } : null); } }
+  } catch {
+    const ask = async (w, h) => (await get(`https://decapi.me/twitch/${w}/${h}`, { text: 1 })).trim();
+    for (const h of hs.slice(0, 25)) try { const v = await ask('viewercount', h); if (!/^\d+$/.test(v)) { if (/offline/i.test(v)) r.set(h, null); else throw 0; continue; } const up = await ask('uptime', h), n = { day: 86400, hour: 3600, minute: 60, second: 1 }; let s = 0; for (const m of up.matchAll(/(\d+) (day|hour|minute|second)/g)) s += m[1] * n[m[2]]; r.set(h, { p: 'twitch', h, t: (await ask('title', h)).slice(0, 300), v: +v, s: s ? Date.now() - s * 1000 : 0, pic: pic(h) }); } catch { r.set(h, new Error('no answer')); }
+  }
+  return r;
+}
+async function tube(v) { const j = await get('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + v)); learn('youtube', v, { n: j.author_name || '', t: j.title || '' }); return /\/(@[^/?]+)/.exec(j.author_url || '')?.[1]; }
+
+const total = l => l.reduce((n, s) => n + Math.max(0, s.v || 0), 0), best = l => l.sort((a, b) => b.v - a.v);
+let busy = false, lost = '', last = 0, miss = 0;
+async function look(only) { // only: one streamer, while watching
+  if (busy && !only) return; const who = (only ? [only] : list).filter(shows); if (!who.length) return draw(); const h0 = hid; if (!only) { busy = true; last = Date.now(); }
+  const put = (s, p, r) => { const a = live.get(s.i) || { sites: [], bad: {} }; a.sites = a.sites.filter(x => x.p !== p || r instanceof Error && !(r instanceof Gone)); a.bad[p] = r instanceof Error ? r : null; if (r && !(r instanceof Error)) a.sites.push(r); best(a.sites); a.ok = true; live.set(s.i, a); if (W?.st.i === s.i) W.news(a.sites, a.bad); draw(); };
+  const jobs = who.filter(s => s.kick), tw = who.filter(s => s.twitch); let good = 0, bad = 0;
+  const one = async () => { for (let s; s = jobs.shift();) { let r; try { try { r = await kick(s.kick); } catch (e) { const h = s.kick.replace(/_/g, '-'); if (!(e instanceof Gone) || h === s.kick) throw e; r = await kick(h); s.kick = h; keep.set('list', list); } good++; } catch (e) { r = e; e instanceof Gone ? good++ : bad++; } put(s, 'kick', r); } };
+  try { await Promise.all([one(), one(), one(), tw.length && twitch([...new Set(tw.map(s => s.twitch))]).then(r => { for (const s of tw) { const a = r.has(s.twitch) ? r.get(s.twitch) : new Error('no answer'); a instanceof Error && !(a instanceof Gone) ? bad++ : good++; put(s, 'twitch', a); } })]); } finally { if (!only) busy = false; }
+  lost = bad && !good ? navigator.onLine === false ? 'No internet right now. It tries again by itself.' : 'The sites do not answer right now. It tries again by itself.' : ''; keepKnown(); draw();
+  if (only) return; miss = lost ? miss + 1 : 0; if (miss === 1) setTimeout(() => alone() || look(), 8000); // one early second try, then again once a minute
+  else if (list.some(s => shows(s) && !live.has(s.i)) || h0 !== hid && Date.now() - last > 20000) look(); // added meanwhile, or put away in between
+}
+
+// ---------- the page "Live"
+function paint(root, parts) { // only what changed is made again, so pictures do not blink
+  const old = new Map([...root.children].map(e => [e.dataset.k, e])); let at = root.firstElementChild;
+  for (const [k, h] of parts) { let e = old.get(k); if (!e || e.was !== h) { const t = document.createElement('template'); t.innerHTML = h; const n = t.content.firstElementChild; n.dataset.k = k; n.was = h; if (e) { if (at === e) at = n; e.replaceWith(n); } else root.insertBefore(n, at); e = n; } else if (e !== at) root.insertBefore(e, at); old.delete(k); at = e.nextElementSibling; }
+  for (const e of old.values()) e.remove();
+}
+const picture = s => s.pic + (s.p === 'kick' ? '#' : '?') + 't=' + Math.floor(Date.now() / 240000); // Kick refuses an extra word in the address; it says itself how long a picture is good
+function draw() {
+  if (tab !== 'live' || document.hidden) return; if (!list.length) return welcome(); if ($('.first_', L)) L.replaceChildren();
+  const sites = s => live.get(s.i)?.sites || [], li = list.filter(s => sites(s).length).sort((a, b) => total(sites(b)) - total(sites(a))), off = list.filter(s => shows(s) && !li.includes(s)), rest = list.filter(s => !shows(s)), done = off.every(s => live.has(s.i));
+  const h = [['head', `<div class="head"><h1>Live</h1><button class="ico" data-do="add" aria-label="Add a streamer">${ico.plus}</button><button class="ico" data-do="more" aria-label="More" aria-haspopup="menu">${ico.more}</button></div>`]];
+  if (lost) h.push(['lost', `<p class="off_">${esc(lost)}</p>`]); h.push(['lives', '<div class="lives"></div>']);
+  if (off.length) h.push(['off', `<h2 class="sec${li.length ? '' : ' first'}">${!done ? 'Checking who is live' : li.length ? 'Not live' : lost ? 'Not known right now' : 'Nobody is live right now'}</h2>`]);
+  const bad = s => { const b = live.get(s.i)?.bad || {}, p = SITES.find(p => b[p]); return !p ? '' : b[p] instanceof Gone ? `${NAME[p]} has nobody called ${s[p]}` : lost ? '' : `${NAME[p]} does not answer. It tries again by itself`; };
+  for (const s of off) h.push([s.i, `<button class="line quiet" data-off="${s.i}">${face(nameOf(s), faceOf(s))}<span class="tx"><span class="one">${esc(nameOf(s))}</span>${bad(s) ? `<span class="s d">${esc(bad(s))}</span>` : ''}</span></button>`]);
+  if (rest.length) h.push(['rest', `<h2 class="sec${li.length || off.length ? '' : ' first'}">Tap to look</h2>`]);
+  for (const s of rest) { const p = SITES.find(p => has(s, p)), here = s.yv || s.yc, t = `${face(nameOf(s))}<span class="tx"><span class="one">${esc(nameOf(s))}</span><span class="s d one">${here ? esc(info('youtube', s.yv)?.t || 'YouTube') : 'Opens ' + NAME[p]}</span></span>`; h.push([s.i, here ? `<button class="line" data-n="${s.i}">${t}</button>` : out(url(s, p), t, 'line')]); }
+  if (IOS && !ALONE && !keep.get('hinted', false)) h.push(['hint', `<div class="hint s"><span class="tx">Make it an app: tap Share, then Add to Home Screen. Your list comes along. In Safari alone, a week without a visit can erase it.</span><button class="ico" data-do="hinted" aria-label="Hide this">${ico.x}</button></div>`]);
+  paint(L, h);
+  paint($('.lives', L), li.map(s => { const l = sites(s), a = l[0], v = total(l), n = nameOf(s); return [s.i, `<button class="live" data-n="${s.i}"><span class="shot">${face(n, faceOf(s))}<img class="pic" alt="" hidden></span><span class="about">${face(n, faceOf(s))}<span class="tx"><b class="h2 one">${esc(n)}</b>${a.t ? `<span class="d two">${esc(a.t)}</span>` : ''}<span class="d num one">${[v > 0 ? many(v) + ' watching' : '', l.map(x => NAME[x.p]).join(', ')].filter(Boolean).join(' · ')}</span></span></span></button>`]; }));
+  for (const s of li) { const i = $(`[data-n="${s.i}"] .pic`, L), u = picture(sites(s)[0]); if (i.dataset.u === u) continue; i.dataset.u = u; const n = new Image(); n.onload = () => { if (i.dataset.u === u) { i.src = u; i.hidden = false; } }; n.src = shown.get(s.i) || u; if (n.src !== u) { i.src = n.src; i.hidden = false; n.src = u; } shown.set(s.i, u); }
+}
+const shown = new Map(); // the last picture of each, so a changed title does not empty it
+function welcome() {
+  if ($('.first_', L)) return; L.innerHTML = `<div class="first_"><h1>Who do you watch?</h1><p class="d">Kick, Twitch and YouTube play right here.</p><div class="put"></div><p class="s d fine">Your list and marks stay on this ${THIS}. No account needed.</p></div>`; adder($('.put', L), draw);
+}
+
+// ---------- adding: a name, a link, several at once, or a list link
+const OK = { kick: /^[a-z0-9_-]{1,40}$/, twitch: /^[a-z0-9_]{2,25}$/, tiktok: /^[a-z0-9_.]{2,30}$/, x: /^\w{1,15}$/ };
+function site(p, h) { // "kick", "name" -> {kick:'name'}
+  p = p.toLowerCase(); if (p === 'yt') p = 'youtube'; h = h.trim(); if (p === 'youtube') return /^UC[\w-]{22}$/.test(h) ? { yc: h } : /^[\w-]{11}$/.test(h) && !h.startsWith('@') ? { yv: h } : /^@?[\p{L}\p{N}._-]{2,40}$/u.test(h) ? { youtube: '@' + h.replace(/^@/, '') } : null;
+  h = h.replace(/^@/, ''); if (p !== 'x') h = h.toLowerCase(); return OK[p]?.test(h) ? { [p]: h } : null;
+}
+function link(t) {
+  let u; try { u = new URL(/^https?:/i.test(t) ? t : 'https://' + t); } catch { return null; } const w = u.hostname.replace(/^(www|m|player|mobile)\./, ''), p = u.pathname.split('/').filter(Boolean).map(x => { try { return decodeURIComponent(x); } catch { return x; } }), a = p[0] || '';
+  if (w === 'kick.com') return /^(categories|category|browse|following|video|clips|search|dashboard|settings)$/.test(a) ? null : site('kick', a);
+  if (w === 'twitch.tv') { const h = u.searchParams.get('channel') || (/^(popout|moderator|embed)$/.test(a) ? p[1] || '' : a); return /^(videos|directory|settings|search|subscriptions|downloads)$/.test(h) ? null : site('twitch', h); }
+  if (w === 'youtu.be') return site('youtube', a); if (w === 'youtube.com') return u.searchParams.get('v') ? site('youtube', u.searchParams.get('v')) : /^(live|embed|channel|shorts)$/.test(a) ? site('youtube', p[1] || '') : /^(c|user)$/.test(a) ? site('youtube', '@' + (p[1] || '')) : a[0] === '@' ? site('youtube', a) : null;
+  if (w === 'tiktok.com') return a[0] === '@' ? site('tiktok', a) : null; if (w === 'x.com' || w === 'twitter.com') return /^(i|home|search|explore|settings|hashtag)$/.test(a) ? null : site('x', a); return null;
+}
+function parse(text) { // -> [{n?, s:{kick,...}} or {bare}], and what could not be read
+  const r = [], no = []; let list_ = /#(?:add|list)=(\S+)/.exec(text); if (list_) text = list_[1];
+  for (let c of text.split(/[\n,;]+/)) { c = c.trim(); if (!c) continue; if (/^[\w-]+( [\w-]+){1,3}$/.test(c)) c = c.replace(/ /g, ''); const parts = !list_ && c.split(/\s+/).length > 1 && c.split(/\s+/).every(x => /[/.]|^\w+:/.test(x)) ? c.split(/\s+/) : [c];
+    for (let t of parts) { let n = ''; const e = t.indexOf('='); if (e > 0 && !/[/:]/.test(t.slice(0, e))) { n = t.slice(0, e); t = t.slice(e + 1); } if (list_) try { n = decodeURIComponent(n); t = decodeURIComponent(t); } catch { /* as it is */ }
+      const s = {}; let fine = true, bare = '';
+      for (const x of /:\/\//.test(t) ? [t.trim()] : t.split('+').map(x => x.trim())) { const m = /^(kick|twitch|youtube|yt|tiktok|x)\s*:\s*(?!\/\/)(.+)$/i.exec(x), o = m ? site(m[1], m[2]) : /[/.]/.test(x) && link(x); if (o) Object.assign(s, o); else if (!m && /^@?[\w-]{2,40}$/.test(x)) bare = x.replace(/^@/, '').toLowerCase(); else fine = false; }
+      if (Object.keys(s).length) r.push({ n: n.replace(/[\x00-\x1f\x7f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, 40), s }); else if (bare && fine) r.push({ bare }); else no.push(t.slice(0, 40)); } }
+  return { items: r.slice(0, 80), no };
+}
+const flat = t => (t || '').toLowerCase().replace(/[^a-z0-9]/g, ''), KEYS = ['kick', 'twitch', 'youtube', 'yv', 'yc', 'tiktok', 'x'];
+const same = (a, b) => KEYS.some(k => a[k] && a[k] === b[k]) || !!flat(handle(a)) && !a.yv && !b.yv && flat(handle(a)) === flat(handle(b));
+const havent = s => { const m = list.find(x => same(x, s)); return !m || KEYS.some(k => s[k] && !m[k]); };
+function join(items) { // the same person on a second site becomes one entry
+  const who = new Set(); for (const { s, n: name } of items) { let m = list.find(x => same(x, s)); if (m) { for (const k of KEYS) if (s[k] && !m[k]) m[k] = s[k]; if (name && !m.n) m.n = name; live.delete(m.i); } else list.push(m = { i: uid(), ...(name ? { n: name } : {}), ...s }); who.add(m); } save(); return who.size;
+}
+function save() { keep.set('list', list); keepKnown(); mirror(); navigator.storage?.persist?.().catch(() => {}); }
+const wrap = () => list.map(s => (s.n ? encodeURIComponent(s.n) + '=' : '') + [s.kick && 'kick:' + s.kick, s.twitch && 'twitch:' + s.twitch, s.youtube && 'youtube:' + encodeURIComponent(s.youtube), s.yv && 'youtube:' + s.yv, s.yc && 'youtube:' + s.yc, s.tiktok && 'tiktok:' + s.tiktok, s.x && 'x:' + s.x].filter(Boolean).join('+')).join(',');
+// In Safari the list also stands behind the # of the address: that part never leaves the phone, and "Add to Home Screen" takes it along, as the app there starts with a memory of its own
+function mirror() { if (IOS && !ALONE) history.replaceState(history.state, '', list.length ? '#list=' + wrap() : location.pathname + location.search); }
+
+function adder(box, done, start) {
+  box.innerHTML = `<div class="field"><textarea rows="1" placeholder="Name or link" aria-label="Name or link" enterkeyhint="search" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" ${start ? 'hidden' : 'autofocus'}></textarea><button class="txt" hidden>Find</button></div><div class="found"></div><button class="go" hidden>Add</button><p class="s d" style="margin-top:10px">Paste as many as you like at once. TikTok and X open in their own app.</p>`;
+  const f = $('textarea', box), F = $('.found', box), go = $('.go', box), find = $('.field .txt', box), tip = $('.s', box); let rows = [], turn = 0; if (start) $('.field', box).hidden = tip.hidden = true;
+  const count = () => { const n = rows.filter(r => r.on).length; go.hidden = !rows.some(r => !r.no); go.disabled = !n; go.textContent = n > 1 ? 'Add ' + n : 'Add'; go.style.width = '100%'; go.style.marginTop = '12px'; };
+  const show = () => { F.innerHTML = rows.map((r, i) => r.no ? `<p class="line d">${esc(r.no)}</p>` : `<button class="line" role="checkbox" aria-checked="${!!r.on}" data-r="${i}">${face(nameOf({ ...r.s, n: r.n }), faceOf(r.s))}<span class="tx"><b class="h2 one">${esc(nameOf({ ...r.s, n: r.n }))}</b><span class="s d one">${esc(sub(r))}</span></span><span class="tick">${ico.tick}</span></button>`).join(''); count(); };
+  const sub = r => SITES.filter(p => has(r.s, p)).map(p => { const k = info(p, r.s[p]); return NAME[p] + (r.gone?.[p] ? p === 'youtube' ? ': there is no such video' : ': nobody has this name' : r.dumb?.[p] ? ': could not check' : r.live?.[p] ? ', live now' : k?.fans ? ', ' + many(k.fans) + ' followers' : ''); }).join(' · ') + (r.have ? ' · on your list' : '');
+  async function search(text) {
+    const me = ++turn, { items, no } = parse(text); f.blur(); find.hidden = true; if (!items.length) { rows = [{ no: no.length ? `“${no[0]}” is not a name or link that works here.` : 'Type a name first.' }]; return show(); }
+    rows = []; for (const x of items) if (x.bare) { if (OK.kick.test(x.bare)) rows.push({ s: { kick: x.bare }, bare: x.bare }); if (OK.twitch.test(x.bare)) rows.push({ s: { twitch: x.bare }, bare: x.bare }); } else rows.push({ s: x.s, n: x.n, on: true });
+    for (const r of rows) { r.have = !havent(r.s); if (r.have) r.on = false; } if (rows.some(r => r.bare)) F.innerHTML = '<p class="line d">Looking</p>'; else show();
+    // who they are: Twitch in one question, Kick one after the other
+    const mark = (r, p, a) => { (r.live ||= {})[p] = a && !(a instanceof Error); if (a instanceof Error && !(a instanceof Gone)) (r.dumb ||= {})[p] = true; if (a instanceof Gone) { (r.gone ||= {})[p] = true; if (Object.keys(r.s).length === 1) r.on = false; } };
+    const tw = rows.filter(r => r.s.twitch && !r.have), ki = rows.filter(r => r.s.kick && !r.have), yt = rows.filter(r => r.s.yv && !r.have);
+    const each = async () => { for (let r; r = ki.shift();) { let a; try { a = await kick(r.s.kick); } catch (e) { a = e; const h = r.s.kick.replace(/_/g, '-'); if (e instanceof Gone && h !== r.s.kick) try { a = await kick(h); r.s.kick = h; } catch (x) { a = x; } } if (me !== turn) return; mark(r, 'kick', a); if (!r.bare) show(); } };
+    await Promise.all([each(), each(), tw.length && twitch([...new Set(tw.map(r => r.s.twitch))]).then(m => { for (const r of tw) mark(r, 'twitch', m.get(r.s.twitch)); if (me === turn && !rows.some(r => r.bare)) show(); }), ...yt.slice(0, 10).map(async r => { try { const h = await tube(r.s.yv); if (h) r.s.youtube = h; } catch (e) { if (e instanceof Gone) { r.gone = { youtube: true }; r.on = false; } } })]); if (me !== turn) return;
+    // a bare name is looked for on both sites; a tiny account with the same name on the other one is most likely somebody else
+    for (const r of rows.filter(r => r.bare)) { const p = r.s.kick ? 'kick' : 'twitch', fans = x => info(x.s.kick ? 'kick' : 'twitch', x.bare)?.fans || 0, top = Math.max(...rows.filter(x => x.bare === r.bare && !x.gone).map(fans), 0); r.on = !r.have && !r.gone && (fans(r) >= top * .05 || !info(p, r.bare)); }
+    const names = [...new Set(rows.filter(r => r.bare).map(r => r.bare))].filter(b => rows.every(r => r.bare !== b || r.gone)); rows = rows.filter(r => !(r.bare && r.gone)); for (const b of names) rows.push({ no: `Nobody on Kick or Twitch is called ${b}. Paste a link instead.` });
+    for (const x of no) rows.push({ no: `“${x}” was left out: not a name or link that works here.` }); show();
+  }
+  f.oninput = e => { f.style.height = 'auto'; f.style.height = Math.min(160, Math.max(52, f.scrollHeight)) + 'px'; find.hidden = !f.value.trim(); if (e.inputType === 'insertFromPaste' && /[/:\n,]/.test(f.value)) search(f.value); }; // a pasted link needs no second tap
+  f.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); search(f.value); } }; find.onclick = () => search(f.value);
+  F.onclick = e => { const b = e.target.closest('[data-r]'); if (b) { const r = rows[b.dataset.r]; r.on = !r.on; b.setAttribute('aria-checked', r.on); count(); } };
+  go.onclick = () => { const n = join(rows.filter(r => r.on)); done(); draw(); look(); say(unsaved.has('list') ? FULL : n === 1 ? 'Added' : n + ' added'); };
+  if (start) search(start);
+}
+function add() { const d = dialog('<h2>Add</h2><div class="put" style="margin-top:12px"></div>', true); adder($('.put', d), () => d.close()); $('textarea', d).focus(); }
+function edit(s) {
+  if (!s) return; const d = dialog(`<h2>Edit</h2><div class="field"><input aria-label="Name" maxlength="40" autocomplete="off" autocorrect="off" value="${esc(nameOf(s))}"></div><div class="has"></div><div class="field"><input class="more" placeholder="Paste another link of theirs" aria-label="Another link" enterkeyhint="done" autocapitalize="none" autocorrect="off" autocomplete="off"></div><div class="acts"><button class="txt bad left" data-do="drop">Remove</button><button class="go" data-shut>Done</button></div>`, true), i = $('input', d), m = $('.more', d), was = nameOf(s);
+  const rows = () => { $('.has', d).innerHTML = KEYS.filter(k => s[k]).map(k => `<div class="line"><span class="tx"><span>${NAME[k] || 'YouTube'}</span><span class="s d one">${esc(s[k])}</span></span>${KEYS.filter(k => s[k]).length > 1 ? `<button class="ico" data-k="${k}" aria-label="Remove ${NAME[k] || 'YouTube'}">${ico.x}</button>` : ''}</div>`).join(''); }; rows();
+  const more = () => { const o = parse(m.value).items[0]; if (o?.s) { Object.assign(s, o.s); m.value = ''; m.blur(); rows(); } else if (m.value.trim()) say('Paste a link, for example kick.com/name'); }; m.oninput = e => e.inputType === 'insertFromPaste' && more(); m.onkeydown = e => { if (e.key === 'Enter') more(); };
+  let gone = false; d.addEventListener('click', e => { const k = e.target.closest('[data-k]')?.dataset.k; if (k) { delete s[k]; rows(); } if (e.target.closest('[data-do=drop]')) { gone = true; d.close(); drop(s); } });
+  d.addEventListener('close', () => { if (gone) return; if (m.value.trim()) more(); const n = i.value.trim(); if (n && n !== was) s.n = n; live.delete(s.i); save(); draw(); look(s); if (W?.st === s) $('.head b', D).textContent = nameOf(s); });
+}
+function drop(s) { const at = list.indexOf(s); if (at < 0) return; list.splice(at, 1); save(); draw(); say(nameOf(s) + ' removed', () => { list.splice(at, 0, s); save(); draw(); }); }
+function everyone() { const d = dialog(`<h2>Your list</h2><div style="margin-top:8px">${[...list].sort((a, b) => nameOf(a).localeCompare(nameOf(b))).map(s => `<button class="line" data-i="${s.i}">${face(nameOf(s), faceOf(s))}<span class="tx"><span class="one">${esc(nameOf(s))}</span><span class="s d one">${SITES.filter(p => has(s, p)).map(p => NAME[p]).join(', ')}</span></span></button>`).join('')}</div><div class="acts"><button class="go" data-shut>Done</button></div>`); d.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) { d.close(); edit(list.find(s => s.i === b.dataset.i)); } }); }
+const LOOKS = { blue: 'Blue', dark: 'Grey', black: 'Black', light: 'Light' };
+const looks = () => `<hr><p class="s d">Look</p>` + Object.entries(LOOKS).map(([k, n]) => `<button role="menuitemradio" aria-checked="${ROOT.dataset.look === k}" data-look="${k}">${n}</button>`).join('');
+function dress(k) { if (k) { ROOT.dataset.look = k; keep.set('look', k); } $('meta[name=theme-color]').content = getComputedStyle(ROOT).getPropertyValue('--desk').trim(); } dress(); matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => dress());
+const listMenu = b => popup(b, `<button data-do="all">Edit your list</button><button data-do="copy">Copy your list as a link</button>${looks()}`, x => x.look ? dress(x.look) : x.do === 'all' ? everyone() : copy(location.origin + location.pathname + '#add=' + wrap(), 'Copied. Open it on another phone, or paste it there under +'));
+L.onclick = e => { const b = e.target.closest('button'); if (!b || b.closest('.first_')) return; const x = b.dataset, s = i => list.find(s => s.i === i);
+  if (x.n) watch(s(x.n)); else if (x.m) openMark(x.m); else if (x.do === 'add') add(); else if (x.do === 'more') listMenu(b); else if (x.do === 'marks') marksMenu(b); else if (x.do === 'copy') copy(marksText(), marks.length === 1 ? 'Mark copied' : 'Marks copied'); else if (x.do === 'hinted') { keep.set('hinted', true); draw(); }
+  else if (x.off) { const p = s(x.off), no = live.get(p.i)?.bad || {}, may = ['kick', 'twitch'].filter(k => p[k] && no[k] && !(no[k] instanceof Gone)); popup(b, may.map(k => `<button data-do="try" data-p="${k}">Try ${NAME[k]} here</button>`).join('') + SITES.filter(k => has(p, k)).map(k => k === 'youtube' && (p.yv || p.yc) ? '<button data-do="yt">Watch on YouTube</button>' : out(url(p, k), 'Open ' + NAME[k])).join('') + '<hr><button data-do="edit">Edit</button><button class="bad" data-do="drop">Remove</button>', y => y.do === 'try' ? watch(p, y.p) : y.do === 'yt' ? watch(p, 'youtube') : y.do === 'edit' ? edit(p) : drop(p)); } };
+
+// ---------- marks. The text is StreamPip's own line, so the PC can read it later
+const day = t => { const d = new Date(t), n = new Date(), k = x => x.toDateString(); return k(d) === k(n) ? 'Today' : k(d) === k(new Date(n - 864e5)) ? 'Yesterday' : d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' }); }, hour = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const word = m => m.name || m.t || m.n, plain = t => (t || '').replace(/[\ud800-\udfff\u2190-\u2bff\ufe0f\u200d\u20e3]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\[/g, '(').replace(/\]/g, ')');
+function goto(m) { const t = Math.max(0, Math.floor(m.sec - LEAD)); return m.v && m.sec >= 0 ? m.p === 'kick' ? `https://kick.com/${m.h}/videos/${m.v}?t=${t}` : `https://www.youtube.com/watch?v=${m.v}&t=${t}s` : m.u; }
+function lineOf(m) { const d = new Date(m.at), z = n => String(n).padStart(2, '0'), t = plain(m.t), n = plain(m.name); return `- ${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())} · **${plain(m.n).replace(/\*/g, '')}** (${NAME[m.p]})${m.sec >= 0 ? ` · ${clock(m.sec)} in` : ''} · [${n || t || '(no title)'}](${goto(m)})${n && t ? ` · _${t.replace(/_/g, ' ')}_` : ''}`; }
+const marksText = () => [...marks].sort((a, b) => a.at - b.at).map(lineOf).join('\n');
+function keepMarks() { const r = keep.set('marks', marks); drawMarks(); return r; }
+function drawMarks() {
+  if (tab !== 'marks') return; let was = '', h = `<div class="head"><h1>Marks</h1>${marks.length ? `<button class="txt" data-do="copy">Copy all</button><button class="ico" data-do="marks" aria-label="More" aria-haspopup="menu">${ico.more}</button>` : ''}</div>`;
+  if (!marks.length) h += `<h2 class="sec first">No marks yet</h2><p class="d">Open a stream and tap Mark when something good happens.</p>`;
+  for (const m of marks) { const d = day(m.at), s = list.find(s => s.i === m.i_); if (d !== was) h += `<h2 class="sec">${was = d}</h2>`; h += `<button class="mark" data-m="${m.i}">${face(m.n, s && faceOf(s))}<span class="tx"><b class="one h2">${esc(word(m))}</b><span class="d s num one">${esc([m.name || m.t ? m.n : '', NAME[m.p], m.sec >= 0 ? clock(m.sec) + ' in' : hour(m.at)].filter(Boolean).join(' · '))}</span></span></button>`; }
+  L.innerHTML = h + `<p class="s d" style="margin-top:28px">Clips and pictures are made on your PC. Copy your marks to take them there.</p>`;
+}
+const marksMenu = b => popup(b, `${navigator.share ? '<button data-do="share">Share all</button>' : ''}<button data-do="copy">Copy all</button><hr><button class="bad" data-do="clear">Remove all</button>`, x => { if (x.do === 'share') share(marksText()); else if (x.do === 'copy') copy(marksText(), 'Marks copied'); else { const old = marks; marks = []; keepMarks(); say('All marks removed', () => { marks = [...marks, ...old]; keepMarks(); }); } });
+// Kick's recording of a stream has an address of its own. It is looked up once per stream; if Kick's list is older than the stream, again later
+const looked = {};
+async function mend() {
+  const todo = marks.filter(m => m.p === 'kick' && !m.v && Date.now() - m.at < 25 * 864e5), hs = [...new Set(todo.map(m => m.h))].filter(h => !(Date.now() - looked[h] < 6e5)); if (!hs.length) return;
+  for (const h of hs) { looked[h] = Date.now(); try { const s0 = todo.find(m => m.h === h).s, l = await get(kickUrl(h) + '/videos?from=' + Math.floor(s0 / 1000)); for (const m of todo.filter(m => m.h === h)) { const v = l.find(v => { const a = utc(v.start_time); return a <= m.at && (v.is_live ? m.s && Math.abs(a - m.s) < 6e4 : m.at <= a + v.duration + 6e4); }); if (v?.video?.uuid) { m.v = v.video.uuid; m.sec = Math.max(0, (m.at - utc(v.start_time)) / 1000 - BEHIND.kick); } } } catch { /* later */ } }
+  keepMarks(); if (M && todo.some(m => m.i === M.i && m.v)) M.links();
+}
+function openMark(i) {
+  const m = marks.find(x => x.i === i); if (!m) return; W?.end(); W = null; enter('one');
+  D.innerHTML = `<div class="head"><button class="ico back" aria-label="Back">${ico.back}</button><span class="tx"><b class="h2 one">${esc(word(m))}</b></span></div><div id="mark"><p class="d">${esc([m.n, NAME[m.p], m.sec >= 0 ? clock(m.sec) + ' into the stream' : '', day(m.at) + ' ' + hour(m.at)].filter(Boolean).join(' · '))}</p>${m.t ? `<p class="d two">${esc(m.t)}</p>` : ''}<div class="field"><input placeholder="Name it, if you like" aria-label="Name for this mark" enterkeyhint="done" maxlength="120" autocomplete="off" value="${esc(m.name)}"></div><div class="line_"></div></div>`;
+  const n = $('#mark input'); n.onchange = () => { m.name = n.value.trim(); keepMarks(); $('.head b', D).textContent = word(m); }; n.onkeydown = e => { if (e.key === 'Enter') n.blur(); };
+  M = { i, links() { $('.line_', D).innerHTML = out(goto(m), m.v ? 'Watch this moment' : 'Open ' + NAME[m.p], 'txt') + `<button class="txt" data-do="copy">Copy</button>${navigator.share ? '<button class="txt" data-do="share">Share</button>' : ''}<button class="txt bad" data-do="drop">Remove</button>`; } }; M.links();
+  D.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.classList.contains('back')) back(); ({ copy: () => copy(lineOf(m), 'Mark copied'), share: () => share(lineOf(m)), drop: () => { dropMark(m); back(); } })[b.dataset.do]?.(); }; mend();
+}
+function dropMark(m) { const at = marks.indexOf(m); if (at < 0) return; marks.splice(at, 1); keepMarks(); say('Mark removed', () => { marks.splice(at, 0, m); keepMarks(); }); }
+
+// ---------- in and out of the page on the right
+$('#tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; if (tab !== b.dataset.tab) L.replaceChildren(); tab = b.dataset.tab; for (const x of $('#tabs').children) x === b ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current'); $('#list').scrollTop = 0; if (tab === 'live') { draw(); if (Date.now() - last > 15000) look(); } else { drawMarks(); mend(); } };
+function enter(kind) { unpop(); $('.toast')?.remove(); D.onclick = null; D.className = 'pane ' + kind; B.classList.add('in'); if (!history.state?.in) history.pushState({ in: 1 }, ''); }
+function leave() { document.activeElement?.blur(); W?.end(); W = M = null; B.classList.remove('in', 'typing'); setTimeout(() => { if (!W && !M) idle(); }, WIDE.matches ? 0 : 340); if (tab === 'marks') drawMarks(); else { draw(); if (Date.now() - last > 15000) look(); } }
+addEventListener('popstate', () => { if (W || M) leave(); }); const back = () => { if (!history.state?.in) return leave(); const was = W || M; history.back(); setTimeout(() => { if (was && (W || M) === was) leave(); }, 400); }; // a player may have put steps of its own into the history
+function idle() { D.className = 'pane'; D.innerHTML = `<div id="idle"><b class="h2">Pick a stream</b><p class="d">It plays here with its chat. Mark, or the B key, saves the moment.</p></div>`; }
+
+// ---------- watching
+function watch(st, p0) {
+  if (!st) return; W?.end(); M = null; let sites = live.get(st.i)?.sites || []; const yt = st.yv || st.yc ? { p: 'youtube', h: st.youtube || '', t: '', v: 0, s: 0, id: st.yv } : null, blind = (p0 === 'kick' || p0 === 'twitch') && st[p0] ? { p: p0, h: st[p0], t: '', v: 0, s: 0 } : null, choice = () => [...sites, ...(blind && !sites.some(s => s.p === p0) ? [blind] : []), ...(yt ? [yt] : [])];
+  let now = choice().find(s => s.p === (p0 || keep.get('site', {})[st.i])) || choice()[0]; if (!now) return; const n = nameOf(st), me = W = { st }; let ytAt = null, chat = null, slipT = 0, held = null, ended = false;
+  enter('watch'); if (!keep.get('over', true)) D.classList.add('nochat');
+  D.innerHTML = `<div class="head"><button class="ico back" aria-label="Back">${ico.back}</button><span class="tx"><b class="h2 one">${esc(n)}</b><span class="d s num one" id="who"></span></span><button class="ico" data-do="menu" aria-label="More" aria-haspopup="menu">${ico.more}</button></div>
+<div class="stage"></div><div id="meta"><span class="d two" id="title"></span></div><div id="chat"></div><div id="slip" hidden></div><div id="bar"><button class="go" data-do="mark">Mark</button></div>
+<div id="side"><button class="go" data-do="mark">Mark</button><button class="ico" data-do="over" aria-label="Chat over the picture">${ico.chat}</button><button class="ico" data-do="back" aria-label="Back">${ico.back}</button></div>`;
+  const words = () => { const v = total(sites); $('#who').textContent = [NAME[now.p], ended ? 'not live right now' : now.p !== 'youtube' && v > 0 ? many(v) + ' watching' : ''].filter(Boolean).join(' · '); $('#title').textContent = now.t || ''; $('#meta').hidden = !now.t; };
+  function play() { ended = false; frame(); words(); talk(); }
+  function frame() {
+    ytAt = null; const f = now.p === 'kick' ? `https://player.kick.com/${encodeURIComponent(st.kick)}?autoplay=true` : now.p === 'twitch' ? `https://player.twitch.tv/?channel=${encodeURIComponent(st.twitch)}&parent=${encodeURIComponent(location.hostname)}&autoplay=true&muted=false&playsinline=true`
+      : `https://www.youtube.com/embed/${now.id ? encodeURIComponent(now.id) + '?' : 'live_stream?channel=' + encodeURIComponent(st.yc) + '&'}autoplay=1&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`;
+    if (now.p === 'youtube') now.t = info('youtube', now.id)?.t || now.t; $('.stage').innerHTML = `<iframe src="${esc(f)}" title="${esc(n)}, live" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="origin"></iframe>`;
+  }
+  // YouTube's player says which second of which stream is on screen (its official interface)
+  const hear = e => {
+    if (e.origin !== 'https://www.youtube.com' || e.source !== $('.stage iframe')?.contentWindow) return; let d; try { d = JSON.parse(e.data); } catch { return; } const i = d.info; if (!i) return;
+    if (i.videoData) { const v = i.videoData; if (v.author && st.yc && !info('youtube', st.yc)) { learn('youtube', st.yc, { n: v.author }); keepKnown(); $('.head b', D).textContent = nameOf(st); } if (/^[\w-]{11}$/.test(v.video_id || '') && v.video_id !== 'live_stream') now.id = v.video_id; if (v.title && v.title !== now.t) { now.t = v.title; words(); } }
+    if (typeof i.currentTime === 'number') ytAt = { s: i.currentTime, t: Date.now(), on: i.playerState == null ? ytAt?.on ?? true : i.playerState === 1 }; else if (i.playerState != null && ytAt) ytAt.on = i.playerState === 1;
+  };
+  addEventListener('message', hear); const knock = setInterval(() => { if (now.p === 'youtube' && !ytAt) $('.stage iframe')?.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), 'https://www.youtube.com'); }, 700);
+  function talk() { chat?.end(); chat = null; const c = $('#chat'); if (now.p === 'youtube') c.innerHTML = `<div id="alone"><p class="d">YouTube shows its live chat only in its own app.</p>${out(now.id ? 'https://www.youtube.com/watch?v=' + now.id : url(st, 'youtube'), 'Open YouTube', 'txt')}</div>`; else chat = Chat(c, st); }
+  const slip = h => { const s = $('#slip'); clearTimeout(slipT); s.hidden = !h; s.innerHTML = h || ''; if (!h) { B.classList.remove('typing'); held = null; } }, shut = ms => { clearTimeout(slipT); slipT = setTimeout(() => slip(''), ms); };
+  const settle = () => { const v = $('#slip input')?.value.trim(); if (held && v && v !== held.name) { held.name = v; keepMarks(); return true; } };
+  function mark() {
+    settle(); $('.toast')?.remove(); const at = Date.now(), y = now.p === 'youtube', sec = y ? ytAt?.s > 0 ? ytAt.s + (ytAt.on ? Math.min(3, (at - ytAt.t) / 1000) : 0) : -1 : now.s && !ended ? Math.max(0, (at - now.s) / 1000 - BEHIND[now.p]) : -1;
+    const m = { i: uid(), i_: st.i, at, n, p: now.p, h: now.h, t: now.t || '', s: now.s, sec: Math.round(sec * 10) / 10, name: '', v: y ? now.id || '' : '', u: y && now.id ? 'https://www.youtube.com/watch?v=' + now.id : url(st, now.p) }; marks.unshift(m); if (!keepMarks()) { marks.shift(); unsaved.delete('marks'); return drawMarks(); } navigator.vibrate?.(12);
+    slip(`<div class="r"><b class="tx num">Marked${sec >= 0 ? ' at ' + clock(sec) : ''}</b><button class="txt" data-do="undo">Undo</button></div><div class="r"><input placeholder="Name it, if you like" aria-label="Name for this mark" enterkeyhint="done" maxlength="120" autocomplete="off"></div>`); held = m;
+    const i = $('#slip input'); i.oninput = () => clearTimeout(slipT); i.onfocus = () => { clearTimeout(slipT); B.classList.toggle('typing', !WIDE.matches); }; i.onblur = () => { B.classList.remove('typing'); settle(); shut(6000); }; i.onkeydown = e => { if (e.key === 'Enter') { const y = settle(); slip(''); if (y) say('Saved', null, 2000); } }; shut(12000); mend();
+  }
+  D.onclick = e => { const b = e.target.closest('button'); if (!b || W !== me) return; if (b.classList.contains('back')) return back();
+    ({ mark, back, menu: () => menu(b), undo: () => { const m = held; slip(''); if (m) dropMark(m); }, over: () => keep.set('over', !D.classList.toggle('nochat')) })[b.dataset.do]?.(); };
+  function menu(b) {
+    const l = choice().filter(s => s.p !== now.p), o = SITES.filter(p => has(st, p) && (p === now.p || !l.some(s => s.p === p)));
+    popup(b, l.map(s => `<button data-p="${s.p}">Watch on ${NAME[s.p]}</button>`).join('') + (l.length ? '<hr>' : '') + o.map(p => out(url(st, p), 'Open ' + NAME[p])).join('') + '<hr><button data-do="edit">Edit</button>', x => { if (x.do) return edit(st); now = choice().find(s => s.p === x.p) || now; keep.set('site', { ...keep.get('site', {}), [st.i]: now.p }); settle(); slip(''); play(); });
+  }
+  me.news = (l, bad) => { sites = l; const s = l.find(x => x.p === now.p), was = ended; if (s) now = s; if (s || now.p !== 'youtube' && (!bad[now.p] || bad[now.p] instanceof Gone)) ended = !s; if (was && !ended) frame(); words(); }; me.sleep = () => chat?.sleep(); me.wake = () => chat?.wake();
+  me.end = () => { settle(); clearTimeout(slipT); clearInterval(knock); removeEventListener('message', hear); chat?.end(); chat = null; D.onclick = null; $('.stage iframe')?.remove(); $('#chat')?.replaceChildren(); };
+  play();
+}
+
+// ---------- the chats of Kick and Twitch, read only, straight from the sites
+const SVG = { // StreamPip's own marks for the roles, one colour
+  host: 'M3.5 5.5h10a2.500 2.500 0 0 1 2.500 2.500v8a2.500 2.500 0 0 1-2.500 2.500h-10A2.500 2.500 0 0 1 1 16V8a2.500 2.500 0 0 1 2.500-2.500zM17.700 10.400L23 6.800v10.400l-5.300-3.600z', staff: 'M12 1.200l9 3.200v6.800c0 5.600-3.600 9.600-9 11.600-5.400-2-9-6-9-11.600V4.400z', mod: 'M22.600 1.400l-1.200 6.400L11.900 17.300 6.700 12.100 16.200 2.600zM5.400 11.600l7 7-2.100 2.100-7-7zM4.900 16.600l2.500 2.500-3.500 3.500-2.500-2.500z',
+  vip: 'M6.200 3.200h11.600L23 9.800 12 21.800 1 9.800z', founder: 'M12 1a11 11 0 1 0 .01 0zM9.900 5.600v1.600H7.700v2.200h2.800v9h3.600V5.600z', verified: 'M12 .4l3 2.500 3.900-.3.900 3.800 3.200 2.200-1.500 3.600 1.500 3.600-3.200 2.200-.9 3.800-3.900-.3-3 2.500-3-2.500-3.900.3-.9-3.800L1 15.800l1.500-3.600L1 8.600l3.200-2.200.9-3.800 3.900.3zM10.600 17.200l7.200-7.700-1.900-1.800-5.300 5.700-2.100-2.100-1.900 1.900z',
+  gift: 'M1.800 7.600h9.100v4.600H1.800zM13.100 7.600h9.100v4.600h-9.100zM3.200 13.800h7.700V22H3.200zM13.100 13.800h7.700V22h-7.700zM12 7C10 1.500 5.500 1 5.500 4.300 5.500 6.500 9 7 12 7zM12 7c2-5.500 6.500-6 6.500-2.700C18.500 6.500 15 7 12 7z', bits: 'M12 1L20.500 14.200 12 11.600 3.500 14.200zM12 13.600l7.600 2.500L12 23 4.400 16.100z', prime: 'M1.500 5.500l5.600 4L12 3.600l4.900 5.900 5.600-4V18.500h-21z', turbo: 'M14.500 1L4 13.600h6.600L9.200 23 20 9.800h-6.800z', og: 'M6.300 5a5.800 6.900 0 1 0 .01 0zm0 3.200a2.700 3.800 0 1 1-.01 0zM17.700 5a5.800 6.900 0 1 0 5.700 8.200v-2h-5.300v2.500h2a2.700 3.800 0 1 1 .2-3.700l2.600-1.300A5.800 6.900 0 0 0 17.700 5z',
+  artist: 'M12 2a11 10 0 1 0 .01 0zM6.200 9.600a1.900 1.900 0 1 1-.01 0zM11 4.900a1.900 1.900 0 1 1-.01 0zM16.700 7.200a1.900 1.900 0 1 1-.01 0zM15 14.200a3 3 0 1 1-.01 0z', bot: 'M10.700 2h2.600v5H18a4 4 0 0 1 4 4v6.500a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V11a4 4 0 0 1 4-4h4.700zM8 12a2 2 0 1 0 .01 0zM16 12a2 2 0 1 0 .01 0z', sub: 'M12 1.200l3.300 7 7.600 1-5.600 5.200 1.400 7.600L12 18.300 5.300 22l1.400-7.600L1.100 9.200l7.600-1z' };
+const ROLE = { host: 'Streamer', staff: 'Staff', mod: 'Moderator', vip: 'VIP', sub: 'Subscriber', founder: 'Founder', verified: 'Verified', og: 'OG', gift: 'Gifted subs', bits: 'Bits', prime: 'Prime', turbo: 'Turbo', artist: 'Artist', bot: 'Bot' }, RANK = ['host', 'staff', 'mod', 'vip', 'sub', 'founder', 'verified', 'og', 'artist', 'gift', 'bits', 'prime', 'turbo', 'bot'];
+const KKIND = { broadcaster: 'host', staff: 'staff', admin: 'staff', moderator: 'mod', super_moderator: 'mod', lead_moderator: 'mod', subscriber: 'sub', sub_gifter: 'gift', vip: 'vip', og: 'og', founder: 'founder', verified: 'verified', bot: 'bot' };
+const TKIND = { broadcaster: 'host', staff: 'staff', admin: 'staff', global_mod: 'staff', lead_moderator: 'mod', moderator: 'mod', vip: 'vip', subscriber: 'sub', founder: 'founder', partner: 'verified', 'artist-badge': 'artist', 'sub-gifter': 'gift', 'sub-gift-leader': 'gift', bits: 'bits', 'bits-leader': 'bits', premium: 'prime', turbo: 'turbo', 'bot-badge': 'bot' };
+const TPIC = { broadcaster: '5527c58c-fb7d-422d-b71b-f309dcb85cc1', staff: 'd97c37bd-a6f5-4c38-8f57-4e4bef88af34', lead_moderator: '0822047b-65e0-46f2-94a9-d1091d685d33', moderator: '3267646d-33f0-4b17-b3df-f923a41db1d0', vip: 'b817aba4-fad8-49e2-b88a-7cc744dfa6ec', founder: '511b78a9-ab37-472f-9569-457753bbe7d3', partner: 'd12a2e27-16f6-41d0-ab77-b780518f00a3', 'artist-badge': '4300a897-03dc-4e83-8c0e-c332fee7057f', premium: 'bbbe0db0-a598-423e-86d0-f9fb98ca1933', turbo: 'bd444ec6-8f34-4bf9-91f4-af1e3428d80f', 'bot-badge': '3ffa9565-c35b-4cad-800b-041e60659cf2' };
+const three = l => l.sort((a, b) => RANK.indexOf(a.k) - RANK.indexOf(b.k)).slice(0, 3);
+const DEF = ['#6fc7a4', '#5fa8ff', '#5fd38a', '#f29ac0', '#c7cf6a', '#b79cff', '#4fd0d0', '#ff9fb0'], tone = new Map();
+function colour(c, n) { // readable on this look
+  const k = (c || '') + '|' + (c ? '' : n); let v = tone.get(k); if (v) return v; if (!/^#[0-9a-f]{6}$/i.test(c || '')) { let h = 0; for (const x of n || '') h = h * 31 + x.charCodeAt(0) | 0; c = DEF[(h >>> 0) % DEF.length]; }
+  const fit = light => { let a = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)); const lum = () => (.299 * a[0] + .587 * a[1] + .114 * a[2]) / 255; for (let i = 0; i < 4 && (light ? lum() > .42 : lum() < .5); i++) a = a.map(x => Math.round(light ? x * .72 : (x + 255 * .5) / 1.5)); return `rgb(${a})`; };
+  if (tone.size > 500) tone.clear(); tone.set(k, v = [fit(true), fit(false)]); return v;
+}
+function Chat(box, st) {
+  box.innerHTML = `<div id="lines" role="log" aria-label="Chat"></div><button id="down" hidden>New messages</button>`; const lines = $('#lines'), downB = $('#down'); let stick = true, todo = [], timer = 0, dead = false, asleep = false, sock = {}, tw = null, subs = null, more = new Map(), tries = {};
+  const end = () => { lines.scrollTop = lines.scrollHeight; }; lines.onscroll = () => { stick = lines.scrollHeight - lines.scrollTop - lines.clientHeight < 40; if (stick) downB.hidden = true; }; downB.onclick = () => { stick = true; downB.hidden = true; end(); };
+  const size = new ResizeObserver(() => stick && end()); size.observe(lines);
+  function flush() { timer = 0; if (dead || asleep) return; const f = document.createDocumentFragment(); for (const x of todo.splice(0)) f.append(x); lines.append(f); if (stick) { while (lines.childElementCount > 120) lines.firstElementChild.remove(); end(); } else { downB.hidden = false; while (lines.childElementCount > 400) lines.firstElementChild.remove(); } }
+  const add = e => { todo.push(e); if (todo.length > 120) todo.shift(); timer ||= setTimeout(flush, 250); }, note = t => { const d = document.createElement('div'); d.className = 'say'; d.textContent = t; add(d); };
+  const img = (src, alt, cls) => { const i = document.createElement('img'); i.src = src; i.alt = alt; i.title = alt; i.decoding = 'async'; if (cls) i.className = cls; i.onerror = () => i.replaceWith(alt); return i; };
+  function text(to, s) { if (!more.size) return to.append(s); let run = ''; for (const w of s.split(/( )/)) { const e = more.get(w); if (e) { if (run) to.append(run); run = ''; to.append(img(`https://cdn.7tv.app/emote/${e}/2x.webp`, w, 'em')); } else run += w; } if (run) to.append(run); }
+  function row(name, col, badges, body) {
+    const d = document.createElement('div'); if (badges.length) { const s = document.createElement('span'); s.className = 'bdg'; for (const b of badges) { const t = b.t || ROLE[b.k] || '', N = 'http://www.w3.org/2000/svg', v = document.createElementNS(N, 'svg'), p = document.createElementNS(N, 'path'); v.setAttribute('viewBox', '0 0 24 24'); v.setAttribute('role', 'img'); v.setAttribute('aria-label', t); p.setAttribute('d', SVG[b.k]); p.setAttribute('fill-rule', 'evenodd'); v.append(p); if (/^https:\/\//.test(b.u || '')) { const i = img(b.u, t); i.onerror = () => i.replaceWith(v); s.append(i); } else s.append(v); } d.append(s); }
+    const b = document.createElement('b'); b.textContent = name; const [x, y] = colour(col, name); b.style.setProperty('--day', x); b.style.setProperty('--night', y); d.append(b, ' '); body(d); add(d);
+  }
+  const level = (o, from, to) => { for (let v = to; v >= from && v > to - 400; v--) if (o[v]) return o[v]; }, room = () => info('kick', st.kick)?.r;
+  function openKick() { // Kick's own chat server, as its page uses it
+    if (!st.kick || !room() || asleep || dead) return; const w = sock.kick = new WebSocket('wss://ws-us2.pusher.com/app/34bf7a0ff419a2a775b9?protocol=7&client=js&version=8.4.0&flash=false');
+    w.onmessage = e => { let d; try { d = JSON.parse(e.data); } catch { return; } if (!d) return;
+      if (d.event === 'pusher:connection_established') w.send(JSON.stringify({ event: 'pusher:subscribe', data: { auth: '', channel: `chatrooms.${room()}.v2` } })); else if (d.event === 'pusher:ping') w.send('{"event":"pusher:pong","data":{}}'); else if (d.event === 'pusher_internal:subscription_succeeded') tries.kick = 0;
+      else if (d.event === 'App\\Events\\ChatMessageEvent') { let m; try { m = JSON.parse(d.data); } catch { return; } if (!m) return; const s = m.sender || {}, id = s.identity || {};
+        const b = three((id.badges || []).map(x => ({ k: KKIND[x.type], u: x.type === 'subscriber' && subs ? level(subs, 1, Math.max(1, x.count || 1)) : '', t: x.type === 'subscriber' ? (x.count ? x.count + '-month subscriber' : 'Subscriber') : x.type === 'sub_gifter' && x.count ? 'Gifted ' + x.count : '' })).filter(x => x.k));
+        row(s.username || '?', id.color, b, to => { let i = 0; const t = String(m.content || ''); for (const x of t.matchAll(/\[emote:(\d+):([^\]]*)\]/g)) { if (x.index > i) text(to, t.slice(i, x.index)); to.append(img(`https://files.kick.com/emotes/${x[1]}/fullsize`, x[2], 'em')); i = x.index + x[0].length; } if (i < t.length) text(to, t.slice(i)); }); } };
+    w.onclose = () => again('kick', openKick, w);
+  }
+  function openTwitch() { // Twitch's chat server, as a nameless reader
+    if (!st.twitch || asleep || dead) return; const w = sock.twitch = new WebSocket('wss://irc-ws.chat.twitch.tv/');
+    w.onopen = () => { w.send('CAP REQ :twitch.tv/tags twitch.tv/commands'); w.send('PASS SCHMOOPIIE'); w.send('NICK justinfan' + (10000 + Math.floor(Math.random() * 80000))); w.send('JOIN #' + st.twitch); };
+    w.onmessage = e => { for (const l of String(e.data).split('\r\n')) {
+      if (l.startsWith('PING')) { w.send('PONG' + l.slice(4)); continue; } const m = /^@(\S+) (?::(\S+?)(?:!\S*)? )?(PRIVMSG|ROOMSTATE) \S+(?: :(.*))?$/.exec(l); if (!m) continue; const g = {}; for (const x of m[1].split(';')) { const i = x.indexOf('='); g[x.slice(0, i)] = x.slice(i + 1); }
+      if (m[3] === 'ROOMSTATE') { tries.twitch = 0; if (!tw && g['room-id']) { tw = {}; get('https://api.ivr.fi/v2/twitch/badges/channel?login=' + st.twitch).then(r => { for (const s of r) for (const v of s.versions) tw[s.set_id + '/' + v.id] = [v.image_url_2x, v.title]; }).catch(() => {}); emotes('TWITCH', g['room-id']); } continue; }
+      let t = m[4] || ''; const act = /^\x01ACTION (.*)\x01$/.exec(t); if (act) t = act[1];
+      const b = three((g.badges || '').split(',').map(x => { const [set, v] = x.split('/'), k = TKIND[set]; if (!k) return null; let p = tw?.[x]; if (!p && set === 'subscriber' && tw) { const o = {}; for (const y in tw) if (y.startsWith('subscriber/')) o[y.slice(11)] = tw[y]; p = level(o, Math.floor(v / 1000) * 1000, +v) || level(o, 0, v % 1000); } return { k, u: p?.[0] || TPIC[set] && `https://static-cdn.jtvnw.net/badges/v1/${TPIC[set]}/2`, t: p?.[1] }; }).filter(Boolean));
+      const c = [...t], at = []; for (const x of (g.emotes || '').split('/')) { const [id, r] = x.split(':'); if (r) for (const y of r.split(',')) { const [a, z] = y.split('-').map(Number); if (z >= a && a < c.length) at.push([a, z, id]); } } at.sort((x, y) => x[0] - y[0]);
+      row(g['display-name'] || m[2] || '?', g.color, b, to => { let i = 0; for (const [a, z, id] of at) { if (a < i) continue; if (a > i) text(to, c.slice(i, a).join('')); to.append(img(`https://static-cdn.jtvnw.net/emoticons/v2/${encodeURIComponent(id)}/default/dark/2.0`, c.slice(a, z + 1).join(''), 'em')); i = z + 1; } if (i < c.length) text(to, c.slice(i).join('')); });
+    } };
+    w.onclose = () => again('twitch', openTwitch, w);
+  }
+  function again(k, f, w) { if (dead || asleep || sock[k] !== w) return; tries[k] = (tries[k] || 0) + 1; setTimeout(() => { if (sock[k] === w) f(); }, Math.min(30000, 1500 * 2 ** Math.min(5, tries[k]))); }
+  async function emotes(p, id) { // the extra emotes most chats use (7TV): only names and numbers are asked for, not its 2 MB file
+    try { const j = await get('https://7tv.io/v4/gql', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query: `{${more.size ? '' : 'emoteSets{global{emotes(page:1,perPage:300){items{id alias}}}}'} users{userByConnection(platform:${p},platformId:"${String(id).replace(/\D/g, '')}"){style{activeEmoteSet{emotes(page:1,perPage:1000){items{id alias}}}}}}}` }) });
+      for (const e of [...j.data?.emoteSets?.global?.emotes?.items || [], ...j.data?.users?.userByConnection?.style?.activeEmoteSet?.emotes?.items || []]) more.set(e.alias, e.id); } catch { /* without them */ }
+  }
+  note('Chat starts here.'); openTwitch(); if (st.kick) { const had = room(); openKick(); kickAll(st.kick).then(c => { subs = {}; for (const b of c.subscriber_badges || []) subs[b.months] = b.badge_image?.src; if (dead) return; if (room() !== had) { const w = sock.kick; sock.kick = null; w?.close(); openKick(); } emotes('KICK', c.user_id); }).catch(() => {}); }
+  const me = { sleep() { asleep = true; for (const k in sock) { const w = sock[k]; sock[k] = null; w?.close(); } }, wake() { if (!asleep || dead) return; asleep = false; if (todo.length) flush(); openKick(); openTwitch(); }, end() { me.sleep(); dead = true; clearTimeout(timer); size.disconnect(); } }; return me;
+}
+
+// ---------- keys, the keyboard on the phone, and time
+addEventListener('keydown', e => { const k = document.querySelector('dialog[open]'); if (e.key === 'Escape' && menuOf) unpop(); else if (e.key === 'Escape' && !k && e.target.matches?.('input,textarea')) e.target.blur(); else if (e.key === 'Escape' && (W || M) && !k) back(); else if (/^b$/i.test(e.key) && W && !k && !e.repeat && !e.target.closest?.('input,textarea') && !e.ctrlKey && !e.metaKey && !e.altKey) $('#bar [data-do=mark]')?.click(); });
+D.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && document.activeElement?.tagName === 'IFRAME') document.activeElement.blur(); }); // off the player again: the B key works again
+addEventListener('touchstart', () => {}, { passive: true }); // Safari shows a pressed button only with this
+const vv = window.visualViewport; vv?.addEventListener('resize', () => { if (vv.scale > 1.02) return; ROOT.style.setProperty('--vh', B.classList.contains('typing') || vv.height < innerHeight - 80 ? vv.height + 'px' : '100%'); if (!document.querySelector('dialog[open]')) scrollTo(0, 0); });
+// asks only while the page is looked at: once a minute, slower with a long list. While watching on the phone, only for the one on screen
+let beat = 0; const alone = () => W && (tab !== 'live' || !WIDE.matches), pace = () => alone() ? 60000 : Math.max(60000, list.length * 5000);
+function tick() { clearTimeout(beat); if (document.hidden) return; beat = setTimeout(() => { if (alone()) look(W.st); else if (tab === 'live' && (!M || WIDE.matches)) look(); tick(); }, pace()); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) { hid++; clearTimeout(beat); W?.sleep(); return; } reread(); W?.wake(); if (W) look(W.st); else if (tab === 'live') { draw(); if (Date.now() - last > 20000) look(); } else drawMarks(); tick(); });
+addEventListener('storage', e => { if (e.key === 'st.look') { ROOT.dataset.look = keep.get('look', 'blue'); dress(); } else if (reread()) { draw(); drawMarks(); if (list.some(s => shows(s) && !live.has(s.i))) look(); } });
+addEventListener('online', () => { if (document.hidden) return; W?.sleep(); W?.wake(); look(W?.st); });
+// a link with a list in it (#add=kick:name,twitch:name) fills the list after one tap
+function offer() {
+  const m = /^#(add|list)=(.+)$/.exec(location.hash); if (!m) return mirror(); const t = m[0], empty = keep.get('list', null) === null;
+  if (m[1] === 'list') { if (!empty) return mirror(); if (ALONE) { join(parse(t).items.filter(x => x.s)); return; } } // the home screen app, opened for the first time
+  history.replaceState(history.state, '', location.pathname + location.search); const { items } = parse(t), l = items.filter(x => x.s && havent(x.s)); if (!l.length) { mirror(); return say(items.length ? 'All of these are on your list already' : 'That link holds no list that works here'); }
+  const d = dialog(`<h2>${l.length === 1 ? 'Add to your list?' : `Add these ${l.length} to your list?`}</h2><div class="put"></div>`); adder($('.put', d), () => d.close(), t); d.addEventListener('close', mirror);
+}
+addEventListener('hashchange', offer); idle(); offer(); draw(); look(); tick();
+</script></body></html>

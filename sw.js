@@ -60,6 +60,7 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   const key = url.origin + url.pathname;
   if (PAGES.includes(key)) { e.respondWith(openPage(e)); return; }
+  if (url.pathname.startsWith(new URL('./streams/', self.registration.scope).pathname)) return;   // the Streams page beside this app: not this app's business
   if (url.pathname.endsWith('/yt.html') || url.pathname.endsWith('/play.html')) return;   // the video player pages: always straight from the network
   // The engine is only refreshed together with the page (above), never on its own.
   if (key === CORE) { e.respondWith(saved(CORE).catch(() => null).then(hit => hit || fetch(e.request))); return; }
